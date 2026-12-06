@@ -1,0 +1,70 @@
+{
+  "browser": "158.0.8127.108",
+  "mode": "Built static Storybook, disposable loopback HTTP server, headless Chrome",
+  "viewport": [
+    1024,
+    768
+  ],
+  "utc": "2026-12-06T19:13:12.731Z",
+  "stories": [
+    {
+      "id": "operator-consequential-states--stale-telemetry",
+      "expected": [
+        "Stale · 16s"
+      ],
+      "visible": "Stale · 16s"
+    },
+    {
+      "id": "operator-consequential-states--uncertain-position",
+      "expected": [
+        "estimated"
+      ],
+      "visible": "Estimated"
+    },
+    {
+      "id": "operator-consequential-states--pending-command",
+      "expected": [
+        "Command accepted",
+        "Awaiting simulator application"
+      ],
+      "accessibility": "command outcome and reason in role=status",
+      "visible": "Command accepted · Awaiting simulator application"
+    },
+    {
+      "id": "operator-consequential-states--rejected-command",
+      "expected": [
+        "Command rejected",
+        "The asset link is unavailable"
+      ],
+      "accessibility": "command outcome and reason in role=status",
+      "visible": "Command rejected · The asset link is unavailable"
+    },
+    {
+      "id": "operator-consequential-states--disconnected-stream",
+      "expected": [
+        "Stream disconnected"
+      ],
+      "visible": "Stream disconnected"
+    },
+    {
+      "id": "operator-consequential-states--no-findings",
+      "expected": [
+        "No observations yet",
+        "Inspection findings appear here when the simulator records them."
+      ],
+      "visible": "No observations yet Inspection findings appear here when the simulator records them."
+    },
+    {
+      "id": "operator-consequential-states--replay-mode",
+      "expected": [
+        "Historical replay",
+        "Recorded event time",
+        "Return to live"
+      ],
+      "accessibility": "Return to live button visible and focusable",
+      "visible": "Historical replay · Recorded event time Return to live"
+    }
+  ],
+  "errors": [],
+  "httpErrors": []
+}

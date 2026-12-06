@@ -1,0 +1,32 @@
+# Local operations
+
+Use Docker Compose v2 with a running engine and x86-64 image emulation on arm64. The PostGIS image tested here publishes x86-64. The API, edge and S3 store run natively on arm64. Allow approximately 8 GiB of free disk for builds and a few GiB of Docker VM memory. Initial builds require registry access. All map and media fixtures are bundled.
+
+`make demo` builds, migrates, seeds and polls the proxied readiness endpoint. Open http://127.0.0.1:4180. Only the proxy listens on the host. Demo identities are intentionally selectable in the sidebar. The signed HttpOnly SameSite cookie expires after eight hours. Start in operator mode or select viewer to exercise read-only controls. Use the same hostname throughout a session.
+
+`make down` stops the project and preserves its core data volumes and optional recording volumes. `make demo-reset` deletes all of this project’s core and profile volumes, then starts a fresh Riverside workspace. The final reset drill used DEMO_PROJECT=terraintwin-reset-proof and DEMO_PORT=4182. It removed a test mission, generated a fresh seed run and preserved the 230-event recording on the primary project. [Reset evidence](evidence/reset.json)
+
+Browser replay caches are per origin. Clear site data to remove local history. `make verify` uses a separate Compose project and disposable volumes on port 4181 and requires the pinned Node version, npm, installed Google Chrome and python3. `make benchmark` runs the full worker and main-thread comparison in Chrome and writes JSON under docs/evidence. Allow approximately 23 minutes. Optional middleware profiles and their additional disk requirements are covered in [robotics](robotics.md).
+
+## Failure drills
+
+- Inspect health with `docker compose ps -a` and `docker compose logs init api worker edge`. Init should exit successfully. Readiness checks database migration, PostGIS, seed and object bucket.
+- Restart the edge with `docker compose restart edge`. Inspect the private simulation channel with `docker compose exec edge python main.py debug`. Device truth and disk queue counts are available here during a simulated radio outage.
+- In Diagnostics, interrupt the asset link, try a hold, then restore the link. Inspect duplicate and gap counts. Disconnecting the browser stream is a separate control. Only the display loses delivery in that drill.
+- Restart media processing with `docker compose restart worker`. Inspect job state and actual image bytes in the finding detail. Find the request correlation ID in HTTP response headers and search container logs.
+- After completing a run with a ready image, run `python3 scripts/restart_check.py --run RUN_ID --cycle-stack`. It hashes the ordered history and thumbnail, stops the stack with volumes preserved, restarts it and compares the results. The reference drill preserved 600 contiguous records and the thumbnail byte-for-byte. [Restart results](evidence/restart.json)
+- For local host-side API development, `docker compose -f compose.yaml -f deploy/local-test.yaml up -d --build` also binds test ports on loopback. Vite uses port 4173 and proxies through port 4180. Set TERRAIN_API_PROXY=http://127.0.0.1:8410 to bypass the proxy for development.
+- If readiness fails, inspect the init logs before retrying. An S3 signature error usually indicates inconsistent credentials between the API and the mounted S3 identity document. A denied WebSocket usually indicates an expired session or an origin mismatch.
+- Keep canonical run events until deliberate reset. Long-running deployments need an archive and retention policy. The browser cache and SQLite telemetry outbox have separate capacity limits.
+
+## Single-VM deployment route
+
+Install Docker Compose on a private VM, copy this repository and .env, set independent session/edge secrets, then run `make demo`. Access the loopback proxy over an authenticated SSH tunnel, e.g. `ssh -L 4180:127.0.0.1:4180 user@vm`. SSH supplies encrypted transport and VM access control. Each reviewer needing isolation should receive a separate VM or separate Compose stack and origin. This route retains local selectable identities for trusted reviewers. Public multi-user operation requires a real identity provider, per-tenant sessions and policy, secure TLS cookies, explicit origins and rate limiting. This private deployment procedure has not been executed on a remote VM.
+
+Stop writes before making a coordinated backup of PostgreSQL, the S3 volume and edge SQLite volume. Record the image and migration revision with the backup. For an update, stop edge/worker/API, run Alembic upgrade and seed with the new image, then start matching application versions. Migration 0004 adds a partial unique index for active external recordings. Apply it before the source-aware application. Earlier deterministic runs retain their original semantics. The initial migration creates the schema. Restore a matching database/object/edge snapshot if forward repair fails. A database downgrade that drops tables destroys mission history. Logs and audit tables are operator evidence and can be altered by administrators.
+
+## Benchmark and test isolation
+
+The timed workloads require a local Chrome channel. Set DEMO_URL to override the production proxy address for the browser harness. Avoid running additional live missions and database experiments during reference measurements. The overflow fixture deliberately reduces outbox capacity to 40 records. Ordinary scenarios use 4,096. A timeout or rejected/expired command is visible in the command history; a retry uses a new operator intent after inspecting the recorded outcome.
+
+The CI workflow runs the local acceptance boundary on Ubuntu. Open the saved Playwright trace after a failure with `cd apps/operator-ui && npx playwright show-trace <trace.zip>`. Browser builds include a large on-demand 3D chunk. Storybook is a separate build artifact and is excluded from the runtime image.

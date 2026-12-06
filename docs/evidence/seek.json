@@ -1,0 +1,7 @@
+{
+  "browser": "158.0.8127.108",
+  "events": 100000,
+  "seeks": 200,
+  "p95Ms": 0.19999998807907104,
+  "condition": "headless, in-memory indexed history, domain reconstruction"
+}

@@ -1,0 +1,1 @@
+{"identities":[{"name":"terrain-service","credentials":[{"accessKey":"terrain","secretKey":"local-demo-object-store"}],"actions":["Admin","Read","Write","List","Tagging"]}]}

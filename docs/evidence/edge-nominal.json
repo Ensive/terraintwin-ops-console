@@ -1,0 +1,211 @@
+{
+  "measured_at": "2026-12-06T18:49:11.619424+00:00",
+  "run_id": "2e496417-6b65-4fd8-80c6-fb3c30071380",
+  "source": "local simulator + PostgreSQL + same-origin HTTP proxy",
+  "pose_rate_hz_per_asset": 20,
+  "asset_count": 2,
+  "sample_clock": "edge simulation time; HTTP and SQLite debug samples taken successively",
+  "terminal_drain_seconds": 0.23,
+  "measurement_wall_seconds": 33.22,
+  "generated": 1356,
+  "unique_committed": 1356,
+  "recovery_duplicates": 2,
+  "permanent_loss": 0,
+  "final_queue": 0,
+  "max_nominal_queue": 4,
+  "max_outage_queue": 116,
+  "samples": [
+    {
+      "local_sim_ms": 750,
+      "latest_committed_pose_ms": 750,
+      "local_queue": 4,
+      "generated": 36,
+      "committed": 32,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 2100,
+      "latest_committed_pose_ms": 2100,
+      "local_queue": 2,
+      "generated": 92,
+      "committed": 90,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 3400,
+      "latest_committed_pose_ms": 3400,
+      "local_queue": 0,
+      "generated": 146,
+      "committed": 146,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 4750,
+      "latest_committed_pose_ms": 4750,
+      "local_queue": 2,
+      "generated": 201,
+      "committed": 199,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 6050,
+      "latest_committed_pose_ms": 6050,
+      "local_queue": 2,
+      "generated": 255,
+      "committed": 253,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 7400,
+      "latest_committed_pose_ms": 7400,
+      "local_queue": 0,
+      "generated": 310,
+      "committed": 310,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 8750,
+      "latest_committed_pose_ms": 8750,
+      "local_queue": 0,
+      "generated": 365,
+      "committed": 365,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 10150,
+      "latest_committed_pose_ms": 10100,
+      "local_queue": 2,
+      "generated": 423,
+      "committed": 421,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 11450,
+      "latest_committed_pose_ms": 11450,
+      "local_queue": 0,
+      "generated": 476,
+      "committed": 476,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 12850,
+      "latest_committed_pose_ms": 12750,
+      "local_queue": 4,
+      "generated": 533,
+      "committed": 529,
+      "phase": "nominal"
+    },
+    {
+      "local_sim_ms": 14150,
+      "latest_committed_pose_ms": 12850,
+      "local_queue": 55,
+      "generated": 588,
+      "committed": 533,
+      "phase": "outage"
+    },
+    {
+      "local_sim_ms": 15650,
+      "latest_committed_pose_ms": 12850,
+      "local_queue": 116,
+      "generated": 649,
+      "committed": 533,
+      "phase": "outage"
+    },
+    {
+      "local_sim_ms": 17150,
+      "latest_committed_pose_ms": 17100,
+      "local_queue": 4,
+      "generated": 712,
+      "committed": 708,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 18500,
+      "latest_committed_pose_ms": 18500,
+      "local_queue": 0,
+      "generated": 767,
+      "committed": 767,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 19850,
+      "latest_committed_pose_ms": 19850,
+      "local_queue": 2,
+      "generated": 823,
+      "committed": 821,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 21250,
+      "latest_committed_pose_ms": 21200,
+      "local_queue": 2,
+      "generated": 881,
+      "committed": 879,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 22600,
+      "latest_committed_pose_ms": 22600,
+      "local_queue": 2,
+      "generated": 936,
+      "committed": 934,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 23950,
+      "latest_committed_pose_ms": 23900,
+      "local_queue": 2,
+      "generated": 991,
+      "committed": 989,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 25350,
+      "latest_committed_pose_ms": 25300,
+      "local_queue": 2,
+      "generated": 1049,
+      "committed": 1047,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 26750,
+      "latest_committed_pose_ms": 26700,
+      "local_queue": 2,
+      "generated": 1106,
+      "committed": 1104,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 28150,
+      "latest_committed_pose_ms": 28100,
+      "local_queue": 4,
+      "generated": 1164,
+      "committed": 1160,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 29700,
+      "latest_committed_pose_ms": 29700,
+      "local_queue": 4,
+      "generated": 1227,
+      "committed": 1223,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 31100,
+      "latest_committed_pose_ms": 31050,
+      "local_queue": 2,
+      "generated": 1285,
+      "committed": 1283,
+      "phase": "recovery"
+    },
+    {
+      "local_sim_ms": 32550,
+      "latest_committed_pose_ms": 32500,
+      "local_queue": 2,
+      "generated": 1344,
+      "committed": 1342,
+      "phase": "recovery"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "source_mode": "gazebo",
+  "mission": "5559572a-7f93-41de-bf06-b85115d84eec",
+  "run": "068c524f-4254-4d35-9f73-c3e387cc7eb8",
+  "url": "http://127.0.0.1:4180/missions/5559572a-7f93-41de-bf06-b85115d84eec?run=068c524f-4254-4d35-9f73-c3e387cc7eb8",
+  "execution": "Actual local ROS messages, subscriber, authenticated ingestion and PostgreSQL recording",
+  "observed_topics": {
+    "clock_ms": 3150,
+    "ugv-01": {
+      "frame": "map",
+      "child": "ugv_01/base_link",
+      "stamp_ms": 3150,
+      "enu": [
+        -273.84689000084796,
+        -51.64987716269444,
+        9.63187027025371
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0.12533341804027257,
+        0.992114678009726
+      ]
+    },
+    "uav-01": {
+      "frame": "map",
+      "child": "uav_01/base_link",
+      "stamp_ms": 3150,
+      "enu": [
+        -258.59170666969413,
+        -47.733005766683604,
+        41.55488900116001
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0.12533341804027257,
+        0.992114678009726
+      ]
+    }
+  },
+  "nearest_recorded_enu_error_m": {
+    "uav-01": 0.00011099883999475143,
+    "ugv-01": 0.0001297297462903132
+  },
+  "degraded_pose": {
+    "uav-01": {
+      "agl_m": 32,
+      "position": [
+        -122.42313328166098,
+        45.54960427064666
+      ],
+      "speed_mps": 8.0018,
+      "battery_pct": null,
+      "heading_deg": 75.6,
+      "uncertainty_m": 5.2,
+      "origin_height_m": 41.32,
+      "position_source": "last_known",
+      "measurement_time_ms": 4050
+    },
+    "ugv-01": {
+      "agl_m": 0,
+      "position": [
+        -122.42344390198878,
+        45.5495484200841
+      ],
+      "speed_mps": 3.0001,
+      "battery_pct": null,
+      "heading_deg": 75.6,
+      "uncertainty_m": 5.2,
+      "origin_height_m": 9.626,
+      "position_source": "last_known",
+      "measurement_time_ms": 4050
+    }
+  },
+  "outage_snapshot_frozen": true,
+  "restart_from_ms": 4750,
+  "restart_to_ms": 8351,
+  "epoch_ranges_ms": {
+    "4db24348-9cf7-4b73-a0f1-c43f9fafcae3": [
+      0,
+      8300
+    ],
+    "e0ebfde3-1968-4430-b15e-709947f80d89": [
+      8301,
+      8451
+    ]
+  },
+  "canonical_records": 375,
+  "pose_records": 342,
+  "latest_cursor": 375,
+  "finished_state": "completed",
+  "browser": {
+    "version": "158.0.8127.108",
+    "headless": true,
+    "source": "Gazebo via ROS 2",
+    "seekMs": 4200,
+    "reloadedSelection": "ugv-01",
+    "sameMapPosition": true,
+    "sameTelemetry": true,
+    "splitSceneRendered": true,
+    "pageErrors": []
+  }
+}

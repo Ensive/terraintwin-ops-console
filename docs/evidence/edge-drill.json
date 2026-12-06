@@ -1,0 +1,65 @@
+{
+  "started_at": "2026-12-06T18:49:11.936683+00:00",
+  "source": "actual Compose edge, FastAPI, PostgreSQL/PostGIS and S3 worker",
+  "checks": {
+    "process_restart": {
+      "before_ms": 1150,
+      "after_ms": 1500,
+      "before_epoch": "77f1c3d8-ac1a-4f37-aabb-52e46915e31b",
+      "after_epoch": "14ca23ef-d471-4303-b729-5f7d1db700fd"
+    },
+    "gnss": {
+      "measurement_age_ms": 400,
+      "uncertainty_m": 10.0,
+      "connected": true,
+      "return_home": "rejected"
+    },
+    "link_outage": {
+      "last_remote_pose_ms": 12200,
+      "local_only_queue": 40,
+      "local_only_lost": 32,
+      "local_only_time_ms": 13950,
+      "hold": "rejected",
+      "remote_queue_report_frozen": true
+    },
+    "thumbnail": {
+      "bytes": 29586,
+      "media_id": "485791f9-6205-4e82-b2f8-929987d95b4b",
+      "type": "jpeg"
+    },
+    "reconciliation": {
+      "canonical_cursor": 600,
+      "unique_edge_events": 582,
+      "committed_duplicates": 30,
+      "permanent_loss": 232,
+      "generated": 814,
+      "buffered": 0,
+      "explicit_gaps": [
+        {
+          "end_ms": 18600,
+          "start_ms": 12250,
+          "lost_count": 232
+        }
+      ],
+      "backfilled_records": 31,
+      "latest_pose_matches_event_time_replay": true,
+      "epochs": {
+        "77f1c3d8-ac1a-4f37-aabb-52e46915e31b": [
+          50,
+          1400
+        ],
+        "14ca23ef-d471-4303-b729-5f7d1db700fd": [
+          1450,
+          19550
+        ]
+      }
+    },
+    "terminal": {
+      "state": "aborted",
+      "delayed_resume": "rejected"
+    }
+  },
+  "run_id": "a6e5c873-fa5b-4fa4-bb58-2d2ad5589ebc",
+  "mission_id": "9b41afe4-f01c-40f2-a38b-7d3bdac8cc20",
+  "finished_at": "2026-12-06T18:49:33.981133+00:00"
+}

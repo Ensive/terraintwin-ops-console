@@ -1,0 +1,22 @@
+name: TerrainTwin acceptance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  local-stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/operator-ui/package-lock.json
+      - name: Verify the core stack and ROS message normalization
+        run: make verify
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-diagnostics
+          path: apps/operator-ui/test-results/

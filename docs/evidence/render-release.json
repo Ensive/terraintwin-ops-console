@@ -1,0 +1,242 @@
+{
+  "hardware": "Apple M1 Pro",
+  "ram": 17179869184,
+  "browser": "158.0.8127.108",
+  "headed": true,
+  "viewport": "1440x960 DPR 1",
+  "url": "http://127.0.0.1:4180",
+  "run": "e8f7492b-2179-4cac-96bd-bd8a9ab899c1",
+  "modes": {
+    "2D": {
+      "frames": {
+        "n": 964,
+        "p50": 6.900000000000546,
+        "p95": 7.700000000000728,
+        "max": 10.800000000000182
+      },
+      "selection": {
+        "n": 32,
+        "p50": 7.399999976158142,
+        "p95": 13.899999976158142,
+        "max": 14.099999964237213
+      },
+      "receiveToFrame": {
+        "n": 75,
+        "p50": 54.5,
+        "p95": 83.10009765625,
+        "max": 87.199951171875
+      },
+      "reactCommits": {
+        "n": 0
+      },
+      "longTasks": {
+        "n": 0
+      }
+    },
+    "3D": {
+      "frames": {
+        "n": 961,
+        "p50": 6.900000000001455,
+        "p95": 7.700000000000728,
+        "max": 20.799999999999272
+      },
+      "selection": {
+        "n": 32,
+        "p50": 7.5,
+        "p95": 13.800000011920929,
+        "max": 13.899999976158142
+      },
+      "receiveToFrame": {
+        "n": 75,
+        "p50": 48.800048828125,
+        "p95": 82.60009765625,
+        "max": 88
+      },
+      "reactCommits": {
+        "n": 0
+      },
+      "longTasks": {
+        "n": 0
+      }
+    },
+    "Split": {
+      "frames": {
+        "n": 969,
+        "p50": 6.900000000001455,
+        "p95": 7.69999999999709,
+        "max": 12.5
+      },
+      "selection": {
+        "n": 32,
+        "p50": 7.699999988079071,
+        "p95": 14.5,
+        "max": 14.600000023841858
+      },
+      "receiveToFrame": {
+        "n": 75,
+        "p50": 44.900146484375,
+        "p95": 82.900146484375,
+        "max": 89.099853515625
+      },
+      "reactCommits": {
+        "n": 0
+      },
+      "longTasks": {
+        "n": 0
+      }
+    }
+  },
+  "cycles": [
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 9858920,
+      "totalSize": 10567680,
+      "embedderHeapUsedSize": 2798472,
+      "backingStorageSize": 1935466,
+      "documents": 1,
+      "nodes": 829,
+      "jsEventListeners": 254
+    },
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 9995380,
+      "totalSize": 11354112,
+      "embedderHeapUsedSize": 2426488,
+      "backingStorageSize": 1935466,
+      "documents": 1,
+      "nodes": 826,
+      "jsEventListeners": 254
+    },
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 10054212,
+      "totalSize": 11354112,
+      "embedderHeapUsedSize": 2429552,
+      "backingStorageSize": 1935466,
+      "documents": 1,
+      "nodes": 826,
+      "jsEventListeners": 254
+    },
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 10243584,
+      "totalSize": 11354112,
+      "embedderHeapUsedSize": 2445376,
+      "backingStorageSize": 1935466,
+      "documents": 1,
+      "nodes": 826,
+      "jsEventListeners": 254
+    },
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 10296104,
+      "totalSize": 11354112,
+      "embedderHeapUsedSize": 2448048,
+      "backingStorageSize": 1935466,
+      "documents": 1,
+      "nodes": 826,
+      "jsEventListeners": 254
+    },
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 10386276,
+      "totalSize": 11354112,
+      "embedderHeapUsedSize": 2750192,
+      "backingStorageSize": 1935480,
+      "documents": 1,
+      "nodes": 826,
+      "jsEventListeners": 254
+    },
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 10416884,
+      "totalSize": 11616256,
+      "embedderHeapUsedSize": 2455584,
+      "backingStorageSize": 1935466,
+      "documents": 1,
+      "nodes": 826,
+      "jsEventListeners": 254
+    },
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 10745900,
+      "totalSize": 11616256,
+      "embedderHeapUsedSize": 2461464,
+      "backingStorageSize": 1935466,
+      "documents": 1,
+      "nodes": 826,
+      "jsEventListeners": 254
+    },
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 10794184,
+      "totalSize": 11878400,
+      "embedderHeapUsedSize": 2464672,
+      "backingStorageSize": 1935466,
+      "documents": 1,
+      "nodes": 826,
+      "jsEventListeners": 254
+    },
+    {
+      "gpu": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "unmounted": true,
+      "usedSize": 10815816,
+      "totalSize": 12140544,
+      "embedderHeapUsedSize": 2467680,
+      "backingStorageSize": 1935466,
+      "documents": 1,
+      "nodes": 826,
+      "jsEventListeners": 254
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,82 @@
+{
+  "hardware": "Apple M1 Pro",
+  "logicalCores": 10,
+  "memory": 17179869184,
+  "browser": "158.0.8127.108",
+  "headless": true,
+  "scope": "isolated production-bundled schema/retention pipeline, no map or GPU scene",
+  "results": [
+    {
+      "assets": 2,
+      "rate": 20,
+      "seconds": 30,
+      "worker": true,
+      "received": 1200,
+      "retained": 240,
+      "samples": 300,
+      "elapsedMs": 29910.400000035763,
+      "processingP95Ms": 1.300000011920929,
+      "frameP95Ms": 16.700000000000728
+    },
+    {
+      "assets": 2,
+      "rate": 20,
+      "seconds": 30,
+      "worker": false,
+      "received": 1200,
+      "retained": 240,
+      "samples": 300,
+      "elapsedMs": 29902.5,
+      "processingP95Ms": 0.40000003576278687,
+      "frameP95Ms": 16.799999999999272
+    },
+    {
+      "assets": 10,
+      "rate": 10,
+      "seconds": 600,
+      "worker": true,
+      "received": 60000,
+      "retained": 1200,
+      "samples": 6000,
+      "elapsedMs": 599904.3000000119,
+      "processingP95Ms": 2.399999976158142,
+      "frameP95Ms": 16.70000000006985
+    },
+    {
+      "assets": 10,
+      "rate": 10,
+      "seconds": 600,
+      "worker": false,
+      "received": 60000,
+      "retained": 1200,
+      "samples": 6000,
+      "elapsedMs": 599906.8000000119,
+      "processingP95Ms": 1.0999999642372131,
+      "frameP95Ms": 16.70000000006985
+    },
+    {
+      "assets": 100,
+      "rate": 20,
+      "seconds": 60,
+      "worker": true,
+      "received": 120000,
+      "retained": 12000,
+      "samples": 600,
+      "elapsedMs": 59906.69999998808,
+      "processingP95Ms": 6.5,
+      "frameP95Ms": 16.700000000004366
+    },
+    {
+      "assets": 100,
+      "rate": 20,
+      "seconds": 60,
+      "worker": false,
+      "received": 120000,
+      "retained": 12000,
+      "samples": 600,
+      "elapsedMs": 59903,
+      "processingP95Ms": 3.5,
+      "frameP95Ms": 16.799999999995634
+    }
+  ]
+}

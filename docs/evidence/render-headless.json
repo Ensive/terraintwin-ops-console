@@ -1,0 +1,146 @@
+{
+  "hardware": "Apple M1 Pro",
+  "ram": 17179869184,
+  "browser": "158.0.8127.108",
+  "headed": false,
+  "viewport": "1440x960 DPR 1",
+  "url": "http://127.0.0.1:4180",
+  "run": "ed593336-fd23-4362-8210-84a66105d806",
+  "modes": {
+    "2D": {
+      "frames": {
+        "n": 437,
+        "p50": 16.699999999999818,
+        "p95": 16.799999999999272,
+        "max": 183.30000000000018
+      },
+      "selection": {
+        "n": 32,
+        "p50": 32.69999998807907,
+        "p95": 33.200000047683716,
+        "max": 33.5
+      },
+      "receiveToFrame": {
+        "n": 66,
+        "p50": 52.699951171875,
+        "p95": 82.89990234375,
+        "max": 124.599853515625
+      },
+      "reactCommits": {
+        "n": 0
+      },
+      "longTasks": {
+        "n": 0
+      }
+    },
+    "3D": {
+      "frames": {
+        "n": 448,
+        "p50": 16.69999999999891,
+        "p95": 16.700000000000728,
+        "max": 16.80000000000291
+      },
+      "selection": {
+        "n": 32,
+        "p50": 32.799999952316284,
+        "p95": 33.30000001192093,
+        "max": 33.60000002384186
+      },
+      "receiveToFrame": {
+        "n": 72,
+        "p50": 50.199951171875,
+        "p95": 91.5,
+        "max": 94.599853515625
+      },
+      "reactCommits": {
+        "n": 0
+      },
+      "longTasks": {
+        "n": 0
+      }
+    },
+    "Split": {
+      "frames": {
+        "n": 448,
+        "p50": 16.700000000000728,
+        "p95": 16.799999999999272,
+        "max": 16.80000000000291
+      },
+      "selection": {
+        "n": 32,
+        "p50": 32.5,
+        "p95": 33.5,
+        "max": 33.5
+      },
+      "receiveToFrame": {
+        "n": 82,
+        "p50": 52.499755859375,
+        "p95": 76.2998046875,
+        "max": 89.69970703125
+      },
+      "reactCommits": {
+        "n": 0
+      },
+      "longTasks": {
+        "n": 0
+      }
+    }
+  },
+  "cycles": [
+    {
+      "usedSize": 9621008,
+      "totalSize": 10829824,
+      "embedderHeapUsedSize": 2569672,
+      "backingStorageSize": 1928397,
+      "documents": 1,
+      "nodes": 757,
+      "jsEventListeners": 255
+    },
+    {
+      "usedSize": 9876320,
+      "totalSize": 10567680,
+      "embedderHeapUsedSize": 2252256,
+      "backingStorageSize": 2378491,
+      "documents": 1,
+      "nodes": 766,
+      "jsEventListeners": 256
+    },
+    {
+      "usedSize": 10306216,
+      "totalSize": 10829824,
+      "embedderHeapUsedSize": 2832360,
+      "backingStorageSize": 2378556,
+      "documents": 1,
+      "nodes": 798,
+      "jsEventListeners": 279
+    },
+    {
+      "usedSize": 10119520,
+      "totalSize": 10829824,
+      "embedderHeapUsedSize": 2275888,
+      "backingStorageSize": 2828571,
+      "documents": 1,
+      "nodes": 779,
+      "jsEventListeners": 258
+    },
+    {
+      "usedSize": 10526424,
+      "totalSize": 11354112,
+      "embedderHeapUsedSize": 2808128,
+      "backingStorageSize": 3278713,
+      "documents": 1,
+      "nodes": 804,
+      "jsEventListeners": 282
+    },
+    {
+      "usedSize": 10590100,
+      "totalSize": 11354112,
+      "embedderHeapUsedSize": 2324664,
+      "backingStorageSize": 3728731,
+      "documents": 1,
+      "nodes": 805,
+      "jsEventListeners": 262
+    }
+  ],
+  "errors": []
+}

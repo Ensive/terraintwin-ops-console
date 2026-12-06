@@ -1,0 +1,44 @@
+x-recording: &recording
+  init: true
+  depends_on:
+    api: {condition: service_healthy}
+  command: ["python3", "/integration/supervise.py"]
+  environment: &recording-env
+    API_URL: http://api:8000
+    SITE_DIR: /site
+    EDGE_DB: /data/bridge.sqlite
+    PYTHONPATH: /edge
+    ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
+    ROS_DOMAIN_ID: 74
+    GZ_IP: 127.0.0.1
+    GZ_PARTITION: terraintwin-riverside
+    PYTHONUNBUFFERED: 1
+services:
+  ros-recording:
+    <<: *recording
+    profiles: [ros]
+    image: ros:jazzy-ros-base-noble@sha256:c7f97b40c5f31c00622bad14535a1fda6cc4d650f3c4c1b21e898cb68e68f75c
+    environment:
+      <<: *recording-env
+      SOURCE_MODE: ros2
+      EDGE_TOKEN: ${ROS2_EDGE_TOKEN:-local-demo-ros2-source}
+    volumes:
+      - ./integrations:/integration:ro
+      - ./apps/operator-ui/public/site:/site:ro
+      - ./services/simulator-edge:/edge:ro
+      - ros-recording:/data
+  gazebo-recording:
+    <<: *recording
+    profiles: [gazebo]
+    build: {context: ./integrations/gazebo}
+    image: terraintwin-jazzy-gazebo:local
+    environment:
+      <<: *recording-env
+      SOURCE_MODE: gazebo
+      EDGE_TOKEN: ${GAZEBO_EDGE_TOKEN:-local-demo-gazebo-source}
+    volumes:
+      - ./integrations:/integration:ro
+      - ./apps/operator-ui/public/site:/site:ro
+      - ./services/simulator-edge:/edge:ro
+      - gazebo-recording:/data
+volumes: {ros-recording: {}, gazebo-recording: {}}

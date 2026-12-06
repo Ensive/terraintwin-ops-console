@@ -1,0 +1,18 @@
+{
+  "run": "a6e5c873-fa5b-4fa4-bb58-2d2ad5589ebc",
+  "cycle": "down/demo",
+  "before": {
+    "state": "aborted",
+    "cursor": 600,
+    "canonical_sha256": "c42ace4a1fd6d762d119792c05c6b84293aab14f053a0e020c66809e041f37f2",
+    "thumbnail_sha256": "470f9033a064d093b1c54dc4f32bc10e46affe8630300502260d33ddd26c284b",
+    "revision": 1
+  },
+  "after": {
+    "state": "aborted",
+    "cursor": 600,
+    "canonical_sha256": "c42ace4a1fd6d762d119792c05c6b84293aab14f053a0e020c66809e041f37f2",
+    "thumbnail_sha256": "470f9033a064d093b1c54dc4f32bc10e46affe8630300502260d33ddd26c284b",
+    "revision": 1
+  }
+}

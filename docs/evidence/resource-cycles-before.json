@@ -1,0 +1,143 @@
+{
+  "browser": "158.0.8127.108",
+  "hardware": "Apple M1 Pro",
+  "headed": false,
+  "viewport": "1440x960 DPR 1",
+  "mode": "frozen recorded event-time history",
+  "run": "2e496417-6b65-4fd8-80c6-fb3c30071380",
+  "url": "http://127.0.0.1:4180",
+  "measurements": [
+    {
+      "cycle": 1,
+      "loaded": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "usedSize": 8252732,
+      "totalSize": 8814592,
+      "embedderHeapUsedSize": 2386312,
+      "backingStorageSize": 1933284,
+      "documents": 1,
+      "nodes": 841,
+      "jsEventListeners": 267
+    },
+    {
+      "cycle": 2,
+      "loaded": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "usedSize": 8657880,
+      "totalSize": 9601024,
+      "embedderHeapUsedSize": 2131176,
+      "backingStorageSize": 2383376,
+      "documents": 1,
+      "nodes": 853,
+      "jsEventListeners": 269,
+      "globalListeners": {
+        "window": {
+          "scroll": 1,
+          "mousemove": 1,
+          "pointerdown": 1,
+          "pointerup": 1,
+          "touchstart": 1,
+          "touchend": 1,
+          "touchcancel": 1,
+          "mousedown": 1,
+          "mouseup": 1,
+          "click": 1,
+          "auxclick": 1,
+          "dblclick": 1,
+          "contextmenu": 1,
+          "popstate": 1,
+          "resize": 2,
+          "dppxchange": 2,
+          "visibilitychange": 1,
+          "online": 1,
+          "offline": 1,
+          "__playwright_global_listeners_check__": 1
+        },
+        "document": {
+          "keydown": 2,
+          "selectionchange": 1
+        }
+      }
+    },
+    {
+      "cycle": 3,
+      "loaded": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "usedSize": 9041656,
+      "totalSize": 9863168,
+      "embedderHeapUsedSize": 2184264,
+      "backingStorageSize": 2833456,
+      "documents": 1,
+      "nodes": 865,
+      "jsEventListeners": 271
+    },
+    {
+      "cycle": 4,
+      "loaded": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "usedSize": 9327072,
+      "totalSize": 9863168,
+      "embedderHeapUsedSize": 2206680,
+      "backingStorageSize": 3283536,
+      "documents": 1,
+      "nodes": 877,
+      "jsEventListeners": 273
+    },
+    {
+      "cycle": 5,
+      "loaded": {
+        "geometries": 15,
+        "textures": 1,
+        "calls": 15
+      },
+      "usedSize": 9781572,
+      "totalSize": 10387456,
+      "embedderHeapUsedSize": 2227168,
+      "backingStorageSize": 3733616,
+      "documents": 1,
+      "nodes": 889,
+      "jsEventListeners": 275,
+      "globalListeners": {
+        "window": {
+          "scroll": 1,
+          "mousemove": 1,
+          "pointerdown": 1,
+          "pointerup": 1,
+          "touchstart": 1,
+          "touchend": 1,
+          "touchcancel": 1,
+          "mousedown": 1,
+          "mouseup": 1,
+          "click": 1,
+          "auxclick": 1,
+          "dblclick": 1,
+          "contextmenu": 1,
+          "popstate": 1,
+          "resize": 2,
+          "dppxchange": 2,
+          "visibilitychange": 1,
+          "online": 1,
+          "offline": 1,
+          "__playwright_global_listeners_check__": 1
+        },
+        "document": {
+          "keydown": 5,
+          "selectionchange": 1
+        }
+      }
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,1238 @@
+{
+  "$defs": {
+    "CommandEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "start",
+            "hold",
+            "resume",
+            "return_home",
+            "abort"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "command_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Command Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "requested",
+            "accepted",
+            "applied",
+            "rejected",
+            "expired"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "action",
+        "status",
+        "reason"
+      ],
+      "title": "CommandEvent",
+      "type": "object"
+    },
+    "CommandLifecycleEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "backfilled": {
+          "type": "boolean"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "mission_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/CommandEvent"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sim_time_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Sim Time Ms",
+          "type": "integer"
+        },
+        "source_epoch": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Epoch",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_sequence": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Sequence",
+          "type": "integer"
+        },
+        "type": {
+          "const": "command_lifecycle",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "mission_id",
+        "run_id",
+        "source_id",
+        "source_epoch",
+        "source_sequence",
+        "sim_time_ms",
+        "captured_at",
+        "type",
+        "payload",
+        "cursor",
+        "received_at",
+        "backfilled"
+      ],
+      "title": "CommandLifecycleEvent",
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "buffered": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Buffered"
+        },
+        "generated": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generated"
+        },
+        "lost": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lost"
+        },
+        "message": {
+          "maxLength": 1024,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "Diagnostic",
+      "type": "object"
+    },
+    "DiagnosticEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "backfilled": {
+          "type": "boolean"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "mission_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Diagnostic"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sim_time_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Sim Time Ms",
+          "type": "integer"
+        },
+        "source_epoch": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Epoch",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_sequence": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Sequence",
+          "type": "integer"
+        },
+        "type": {
+          "const": "diagnostic",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "mission_id",
+        "run_id",
+        "source_id",
+        "source_epoch",
+        "source_sequence",
+        "sim_time_ms",
+        "captured_at",
+        "type",
+        "payload",
+        "cursor",
+        "received_at",
+        "backfilled"
+      ],
+      "title": "DiagnosticEvent",
+      "type": "object"
+    },
+    "Gap": {
+      "additionalProperties": false,
+      "properties": {
+        "end_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "End Ms",
+          "type": "integer"
+        },
+        "lost_count": {
+          "exclusiveMinimum": 0,
+          "title": "Lost Count",
+          "type": "integer"
+        },
+        "start_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Start Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_ms",
+        "end_ms",
+        "lost_count"
+      ],
+      "title": "Gap",
+      "type": "object"
+    },
+    "GapEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "backfilled": {
+          "type": "boolean"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "mission_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Gap"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sim_time_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Sim Time Ms",
+          "type": "integer"
+        },
+        "source_epoch": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Epoch",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_sequence": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Sequence",
+          "type": "integer"
+        },
+        "type": {
+          "const": "gap",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "mission_id",
+        "run_id",
+        "source_id",
+        "source_epoch",
+        "source_sequence",
+        "sim_time_ms",
+        "captured_at",
+        "type",
+        "payload",
+        "cursor",
+        "received_at",
+        "backfilled"
+      ],
+      "title": "GapEvent",
+      "type": "object"
+    },
+    "Link": {
+      "additionalProperties": false,
+      "properties": {
+        "connected": {
+          "title": "Connected",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "connected"
+      ],
+      "title": "Link",
+      "type": "object"
+    },
+    "LinkEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "backfilled": {
+          "type": "boolean"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "mission_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Link"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sim_time_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Sim Time Ms",
+          "type": "integer"
+        },
+        "source_epoch": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Epoch",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_sequence": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Sequence",
+          "type": "integer"
+        },
+        "type": {
+          "const": "link_state",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "mission_id",
+        "run_id",
+        "source_id",
+        "source_epoch",
+        "source_sequence",
+        "sim_time_ms",
+        "captured_at",
+        "type",
+        "payload",
+        "cursor",
+        "received_at",
+        "backfilled"
+      ],
+      "title": "LinkEvent",
+      "type": "object"
+    },
+    "Observation": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "fixture": {
+          "anyOf": [
+            {
+              "enum": [
+                "crack",
+                "debris",
+                "sensor"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fixture"
+        },
+        "position": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "maximum": 90,
+              "minimum": -90,
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "title": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "position"
+      ],
+      "title": "Observation",
+      "type": "object"
+    },
+    "ObservationEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "backfilled": {
+          "type": "boolean"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "mission_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Observation"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sim_time_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Sim Time Ms",
+          "type": "integer"
+        },
+        "source_epoch": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Epoch",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_sequence": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Sequence",
+          "type": "integer"
+        },
+        "type": {
+          "const": "observation",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "mission_id",
+        "run_id",
+        "asset_id",
+        "source_id",
+        "source_epoch",
+        "source_sequence",
+        "sim_time_ms",
+        "captured_at",
+        "type",
+        "payload",
+        "cursor",
+        "received_at",
+        "backfilled"
+      ],
+      "title": "ObservationEvent",
+      "type": "object"
+    },
+    "Pose": {
+      "additionalProperties": false,
+      "properties": {
+        "agl_m": {
+          "minimum": 0,
+          "title": "Agl M",
+          "type": "number"
+        },
+        "battery_pct": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Battery Pct"
+        },
+        "heading_deg": {
+          "maximum": 360,
+          "minimum": 0,
+          "title": "Heading Deg",
+          "type": "number"
+        },
+        "measurement_time_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Measurement Time Ms",
+          "type": "integer"
+        },
+        "origin_height_m": {
+          "title": "Origin Height M",
+          "type": "number"
+        },
+        "position": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "maximum": 90,
+              "minimum": -90,
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "position_source": {
+          "enum": [
+            "gnss",
+            "estimated",
+            "last_known"
+          ],
+          "title": "Position Source",
+          "type": "string"
+        },
+        "speed_mps": {
+          "minimum": 0,
+          "title": "Speed Mps",
+          "type": "number"
+        },
+        "uncertainty_m": {
+          "minimum": 0,
+          "title": "Uncertainty M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "position",
+        "agl_m",
+        "origin_height_m",
+        "heading_deg",
+        "battery_pct",
+        "uncertainty_m",
+        "position_source",
+        "measurement_time_ms",
+        "speed_mps"
+      ],
+      "title": "Pose",
+      "type": "object"
+    },
+    "PoseEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "backfilled": {
+          "type": "boolean"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "mission_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Pose"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sim_time_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Sim Time Ms",
+          "type": "integer"
+        },
+        "source_epoch": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Epoch",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_sequence": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Sequence",
+          "type": "integer"
+        },
+        "type": {
+          "const": "pose",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "mission_id",
+        "run_id",
+        "asset_id",
+        "source_id",
+        "source_epoch",
+        "source_sequence",
+        "sim_time_ms",
+        "captured_at",
+        "type",
+        "payload",
+        "cursor",
+        "received_at",
+        "backfilled"
+      ],
+      "title": "PoseEvent",
+      "type": "object"
+    },
+    "Quality": {
+      "additionalProperties": false,
+      "properties": {
+        "quality": {
+          "enum": [
+            "nominal",
+            "degraded"
+          ],
+          "title": "Quality",
+          "type": "string"
+        },
+        "uncertainty_m": {
+          "minimum": 0,
+          "title": "Uncertainty M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "quality",
+        "uncertainty_m"
+      ],
+      "title": "Quality",
+      "type": "object"
+    },
+    "QualityEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "backfilled": {
+          "type": "boolean"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "mission_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Quality"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sim_time_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Sim Time Ms",
+          "type": "integer"
+        },
+        "source_epoch": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Epoch",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_sequence": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Sequence",
+          "type": "integer"
+        },
+        "type": {
+          "const": "sensor_quality",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "mission_id",
+        "run_id",
+        "source_id",
+        "source_epoch",
+        "source_sequence",
+        "sim_time_ms",
+        "captured_at",
+        "type",
+        "payload",
+        "cursor",
+        "received_at",
+        "backfilled"
+      ],
+      "title": "QualityEvent",
+      "type": "object"
+    },
+    "Transition": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "ready",
+            "running",
+            "holding",
+            "returning",
+            "completed",
+            "aborted"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "reason"
+      ],
+      "title": "Transition",
+      "type": "object"
+    },
+    "TransitionEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "backfilled": {
+          "type": "boolean"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "mission_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Transition"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sim_time_ms": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Sim Time Ms",
+          "type": "integer"
+        },
+        "source_epoch": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Epoch",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_sequence": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Sequence",
+          "type": "integer"
+        },
+        "type": {
+          "const": "mission_transition",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "mission_id",
+        "run_id",
+        "source_id",
+        "source_epoch",
+        "source_sequence",
+        "sim_time_ms",
+        "captured_at",
+        "type",
+        "payload",
+        "cursor",
+        "received_at",
+        "backfilled"
+      ],
+      "title": "TransitionEvent",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "mapping": {
+      "command_lifecycle": "#/$defs/CommandLifecycleEvent",
+      "diagnostic": "#/$defs/DiagnosticEvent",
+      "gap": "#/$defs/GapEvent",
+      "link_state": "#/$defs/LinkEvent",
+      "mission_transition": "#/$defs/TransitionEvent",
+      "observation": "#/$defs/ObservationEvent",
+      "pose": "#/$defs/PoseEvent",
+      "sensor_quality": "#/$defs/QualityEvent"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/PoseEvent"
+    },
+    {
+      "$ref": "#/$defs/ObservationEvent"
+    },
+    {
+      "$ref": "#/$defs/QualityEvent"
+    },
+    {
+      "$ref": "#/$defs/LinkEvent"
+    },
+    {
+      "$ref": "#/$defs/GapEvent"
+    },
+    {
+      "$ref": "#/$defs/DiagnosticEvent"
+    },
+    {
+      "$ref": "#/$defs/TransitionEvent"
+    },
+    {
+      "$ref": "#/$defs/CommandLifecycleEvent"
+    }
+  ]
+}

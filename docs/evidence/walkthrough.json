@@ -1,0 +1,126 @@
+{
+  "mission": "6ac88875-13cb-4d4a-bfe0-e908c458eac7",
+  "run": "c86f999d-6f79-4283-a250-dc7e94d9ec07",
+  "browser": "158.0.8127.108",
+  "viewport": [
+    1440,
+    960
+  ],
+  "recording": "headless Chrome, actual local stack, silent video with companion WebVTT captions",
+  "durationSeconds": 300.041,
+  "pageErrors": [],
+  "diagnostics": {
+    "http_p95_ms": 1049.17,
+    "http_sample_count": 1024,
+    "committed": 5023,
+    "duplicates": 100,
+    "permanent_loss": 0
+  },
+  "captions": [
+    {
+      "seconds": 2.381,
+      "text": "Riverside Bridge is a fictional local survey. Inspect storm damage to the bridge and access roads."
+    },
+    {
+      "seconds": 14.057,
+      "text": "The geofence bounds the route. Fixed polygons illustrate low-link areas."
+    },
+    {
+      "seconds": 25.003,
+      "text": "Edit an inspection waypoint in the local east/north frame."
+    },
+    {
+      "seconds": 36.002,
+      "text": "Save a revision. PostGIS validates the route and reports the crossing of a synthetic low-link zone."
+    },
+    {
+      "seconds": 52.006,
+      "text": "Create a run with a frozen copy of plan revision 2."
+    },
+    {
+      "seconds": 60.023,
+      "text": "Start the simulator. The HTTP command is recorded before the edge process applies the transition."
+    },
+    {
+      "seconds": 74.002,
+      "text": "Compare the same reported positions in the local raster and 3D terrain."
+    },
+    {
+      "seconds": 85.009,
+      "text": "Select the ground vehicle, then return to the aerial inspection asset."
+    },
+    {
+      "seconds": 99.002,
+      "text": "GNSS and asset-link quality can change independently."
+    },
+    {
+      "seconds": 108.006,
+      "text": "The last known position stays on the map while the synthetic uncertainty radius and measurement age grow."
+    },
+    {
+      "seconds": 119.006,
+      "text": "Open a recorded finding and its processed image. These observations and media fixtures are synthetic."
+    },
+    {
+      "seconds": 132.012,
+      "text": "Review the evidence, then restore GNSS."
+    },
+    {
+      "seconds": 150.007,
+      "text": "Interrupt the complete asset link. The browser remains connected to the API."
+    },
+    {
+      "seconds": 158.004,
+      "text": "The reported pose is stale. A hold command cannot be applied over the interrupted link."
+    },
+    {
+      "seconds": 168.007,
+      "text": "Restore the link. The edge uploads its durable backlog, and duplicate records are reconciled."
+    },
+    {
+      "seconds": 184.006,
+      "text": "Finish this inspection run with an explicit abort. Its accepted records remain available for replay."
+    },
+    {
+      "seconds": 195.185,
+      "text": "Open the recorded mission. The replay clock drives both spatial views and the telemetry inspector."
+    },
+    {
+      "seconds": 213.526,
+      "text": "Step to a finding, then play the indexed recording at four times speed."
+    },
+    {
+      "seconds": 220.007,
+      "text": "Pause and seek backward. The worker reconstructs state in event-time order after received backfill."
+    },
+    {
+      "seconds": 234.019,
+      "text": "Select the next observation to see its linked location and image."
+    },
+    {
+      "seconds": 250.012,
+      "text": "Return to live through a current snapshot and resume the stream from its cursor."
+    },
+    {
+      "seconds": 260.01,
+      "text": "Inspect canonical ingestion counts, permanent loss, duplicate reconciliation and client coalescing."
+    },
+    {
+      "seconds": 270.005,
+      "text": "The diagnostics API measured HTTP p95 at 1049.17 ms across its most recent 1024 requests."
+    },
+    {
+      "seconds": 280.025,
+      "text": "Return to the mission and open the persisted human-readable inspection export."
+    },
+    {
+      "seconds": 289.007,
+      "text": "PostGIS stores the plan, run and canonical events. The edge persists its outbox in SQLite. The S3 store serves the synthetic evidence images."
+    },
+    {
+      "seconds": 298.012,
+      "text": "End of field inspection."
+    }
+  ],
+  "export": "Riverside Bridge · Field inspection — inspection summary\nRun c86f999d-6f79-4283-a250-dc7e94d9ec07 • aborted • route revision 2\nDeterministic simulator, fictional Riverside Bridge terrain, synthetic observations.\nRoute completion does not validate inspection coverage. Uncertainty radii are illustrative. Missing observations provide no coverage evidence.\n2 observations\n1.9s • ugv-01 • Debris on west approach • reviewed • /api/media/ab41db24-0a0d-496b-bf83-2e7a64b4bf94/content\n18.8s • uav-01 • Bridge deck surface crack • open • /api/media/9b459959-3ce4-46ef-a291-e14191a2bf2a/content\nlink_outage 87750–103600 ms"
+}

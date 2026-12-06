@@ -1,0 +1,136 @@
+{
+  "before": [
+    {
+      "snapshot": "cycle-2.heapsnapshot",
+      "typeBytes": {
+        "synthetic": 0,
+        "native": 6812937,
+        "string": 1222440,
+        "object shape": 754820,
+        "code": 4325628,
+        "array": 589708,
+        "number": 34392,
+        "symbol": 1536,
+        "object": 452744,
+        "closure": 397196,
+        "concatenated string": 102800,
+        "regexp": 528,
+        "sliced string": 40
+      },
+      "meshBackingStoresBySize": {
+        "123420": 4,
+        "120960": 2,
+        "82280": 2
+      },
+      "contexts": {
+        "webgl2Wrappers": 5
+      }
+    },
+    {
+      "snapshot": "cycle-5.heapsnapshot",
+      "typeBytes": {
+        "synthetic": 0,
+        "native": 8204409,
+        "string": 1268556,
+        "object shape": 763252,
+        "code": 5108612,
+        "array": 699140,
+        "number": 51864,
+        "symbol": 1536,
+        "object": 526328,
+        "closure": 437264,
+        "regexp": 528,
+        "concatenated string": 103280,
+        "sliced string": 40
+      },
+      "meshBackingStoresBySize": {
+        "82280": 5,
+        "123420": 10,
+        "120960": 5
+      },
+      "contexts": {
+        "webgl2Wrappers": 8
+      }
+    }
+  ],
+  "after": [
+    {
+      "snapshot": "cycle-2.heapsnapshot",
+      "typeBytes": {
+        "synthetic": 0,
+        "native": 6251466,
+        "string": 1203712,
+        "object shape": 747152,
+        "code": 4328484,
+        "array": 550812,
+        "number": 28116,
+        "symbol": 1536,
+        "object": 415188,
+        "closure": 382572,
+        "sliced string": 40,
+        "concatenated string": 103340,
+        "regexp": 528
+      },
+      "meshBackingStoresBySize": {
+        "120960": 1,
+        "123420": 2,
+        "82280": 1
+      },
+      "contexts": {
+        "webgl2Wrappers": 4
+      }
+    },
+    {
+      "snapshot": "cycle-16.heapsnapshot",
+      "typeBytes": {
+        "synthetic": 0,
+        "native": 6340574,
+        "string": 1205004,
+        "object shape": 764880,
+        "code": 5818420,
+        "array": 564104,
+        "number": 28332,
+        "symbol": 1536,
+        "object": 424408,
+        "closure": 382660,
+        "concatenated string": 103340,
+        "sliced string": 40,
+        "regexp": 528
+      },
+      "meshBackingStoresBySize": {
+        "120960": 1,
+        "123420": 2,
+        "82280": 1
+      },
+      "contexts": {
+        "webgl2Wrappers": 4
+      }
+    },
+    {
+      "snapshot": "cycle-32.heapsnapshot",
+      "typeBytes": {
+        "synthetic": 0,
+        "native": 6432950,
+        "string": 1205480,
+        "object shape": 763960,
+        "code": 6093240,
+        "array": 550296,
+        "number": 28332,
+        "symbol": 1536,
+        "object": 424648,
+        "closure": 382660,
+        "concatenated string": 103340,
+        "regexp": 528,
+        "sliced string": 40
+      },
+      "meshBackingStoresBySize": {
+        "123420": 2,
+        "82280": 1,
+        "120960": 1
+      },
+      "contexts": {
+        "webgl2Wrappers": 4
+      }
+    }
+  ]
+}

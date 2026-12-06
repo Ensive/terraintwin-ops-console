@@ -1,0 +1,63 @@
+{
+  "browser": "158.0.8127.108",
+  "mode": "Vite development, actual headless WebGL, CDP precise function coverage",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "mounted": {
+    "AssetMesh": 4,
+    "FindingMesh": 2,
+    "RoutePath": 2,
+    "Surface": 3,
+    "Orbit": 3,
+    "Measurement": 2,
+    "Edge": 18,
+    "TerrainScene": 2
+  },
+  "measurements": {
+    "uav-01": {
+      "updates": 8,
+      "calls": {
+        "AssetMesh": 8,
+        "FindingMesh": 0,
+        "RoutePath": 0,
+        "Surface": 0,
+        "Orbit": 0,
+        "Measurement": 0,
+        "Edge": 0,
+        "TerrainScene": 8
+      },
+      "pixelsChanged": true
+    },
+    "ugv-01": {
+      "updates": 8,
+      "calls": {
+        "AssetMesh": 8,
+        "FindingMesh": 0,
+        "RoutePath": 0,
+        "Surface": 0,
+        "Orbit": 0,
+        "Measurement": 0,
+        "Edge": 0,
+        "TerrainScene": 8
+      },
+      "pixelsChanged": true
+    },
+    "unchanged": {
+      "updates": 8,
+      "calls": {
+        "AssetMesh": 0,
+        "FindingMesh": 0,
+        "RoutePath": 0,
+        "Surface": 0,
+        "Orbit": 0,
+        "Measurement": 0,
+        "Edge": 0,
+        "TerrainScene": 8
+      },
+      "pixelsChanged": false
+    }
+  },
+  "errors": []
+}

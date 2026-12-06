@@ -1,0 +1,27 @@
+# Riverside ROS 2 recording
+
+The ROS profile runs Ubuntu 24.04, ROS 2 Jazzy and two Python processes in a local DDS domain. One publishes a scripted inspection path on the Riverside fixture and the other subscribes with rclpy, normalizes odometry and sends authenticated HTTP batches to the same API as the core simulator. The Gazebo profile supplies actual world-produced odometry to the same subscriber through ros_gz_bridge. Both profiles record external source observations. Editing a plan or closing its recording affects the console and storage. The DDS source follows its own fixture trajectory. [Supported ROS/Gazebo combinations](https://gazebosim.org/docs/harmonic/ros_installation/) · [ROS/Gazebo message conversions](https://github.com/gazebosim/ros_gz/blob/ros2/ros_gz_bridge/README.md)
+
+From the repository root, `make ros-demo` launches the core services, opens a ROS capture, starts both ROS processes and prints the URL after both assets arrive. `make ros-finish` closes the recording and stops the ROS service. The recorded run remains available to the independent browser replay clock. Launch the Gazebo profile with `make gazebo-demo` and finish with `make gazebo-finish`.
+
+| Topic | ROS type | Frame and meaning |
+|---|---|---|
+| /clock | rosgraph_msgs/msg/Clock | Actual source simulation clock, in seconds and nanoseconds. |
+| /riverside/uav_01/odom, /riverside/ugv_01/odom | nav_msgs/msg/Odometry | Pose in the map frame. Local x is east, y north, z metres above the terrain origin. The model's body-forward axis is +X. The standard child-frame linear twist gives speed magnitude. |
+| /riverside/uav_01/battery, /riverside/ugv_01/battery | sensor_msgs/msg/BatteryState | The scripted ROS publisher sends a modelled charge fraction each second. Percentage is absent when a recent sensor reading is unavailable, including for the Gazebo world. |
+
+The ROS fixture publishes odometry and clock at 10 Hz. DDS discovery stays local to the profile container. Subscriptions are volatile, best effort and keep the latest 32 samples to accommodate the Gazebo bridge and sensor publishers. Queue and deduplication guarantees begin when the adapter receives a message. Best-effort transport can omit earlier DDS samples. [Odometry message definition](https://github.com/ros2/common_interfaces/blob/jazzy/nav_msgs/msg/Odometry.msg)
+
+The adapter rejects unsupported frames, invalid quaternions, out-of-grid coordinates, nonfinite values and header timestamps outside the active clock window. A unit quaternion gives ROS yaw counterclockwise from east. The adapter converts this to heading clockwise from north. Both sources use the core terrain's triangular interpolation and geographic transforms. Payloads label nominal odometry positions **estimated**. The GNSS-degradation control injects an illustrative loss of reported position, preserving the last fix, orientation, speed and height while uncertainty increases. The 1.5 m nominal radius and degraded-growth model are synthetic. Recording stays read-only with respect to the external trajectory.
+
+### Recording and recovery
+
+At first observation the adapter aligns the source header stamp to run-relative time. It keeps the offset, most recent clock, epoch, per-asset stamps and last fixes together with each SQLite outbox transaction. A clock rollback starts a new epoch just after the previous run high-water mark. A subscriber restart also begins a fresh epoch. If the source clock continued while the subscriber was unavailable, its elapsed time is retained. Odometry supplies a simulation-time header stamp without an absolute UTC acquisition time. For these profiles the envelope’s UTC capture timestamp is the adapter's local receipt time. The server independently records its UTC ingestion time. The API cursor identifies commit order, independent of the ROS clock. There is one bounded reserved upload batch per recording. Only explicit committed IDs release queue rows during capture.
+
+Complete link loss blocks uploads. The ROS callback keeps recording locally. Its updated last-known queue reaches remote diagnostics after restoration. If API discovery itself fails, the last discovered recording set stays active. Finishing a recording freezes the authority's committed cursor. On the next successful discovery, the adapter retires outstanding local reservations for the closed run. The cutoff counter records all unacknowledged IDs at that point. An already committed ID with a lost ACK may be included in this counter. The adapter stores a separate count of unsent overflow losses and keeps 16 recent closed checkpoints plus cumulative totals. The local source log emits the closure summary.
+
+### Executed checks
+
+The normalization suite exercises frame and heading conversion, optional battery data, independent fault flags, invalid inputs, out-of-order stamps, bridge restart, ROS clock reset and repeated recording closure against real SQLite. Run `python3 -m pytest -q integrations/ros2/tests` with pytest installed.
+
+The December 6 ROS capture observed both nav_msgs topics and /clock, compared local metre positions to stored coordinates, exercised uncertainty and link loss, and restarted the source container. It persisted 204 poses and 230 total canonical records. A headless Chrome replay sought to 5,000 ms, reloaded the UGV selection at the same map position and rendered the split scene. [ROS capture and browser results](../../docs/evidence/ros2-capture.json) · [Replay screenshot](../../docs/evidence/ros2-replay.png)

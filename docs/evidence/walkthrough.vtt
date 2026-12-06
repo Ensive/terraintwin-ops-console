@@ -1,0 +1,79 @@
+WEBVTT
+
+00:00:02.381 --> 00:00:14.057
+Riverside Bridge is a fictional local survey. Inspect storm damage to the bridge and access roads.
+
+00:00:14.057 --> 00:00:25.003
+The geofence bounds the route. Fixed polygons illustrate low-link areas.
+
+00:00:25.003 --> 00:00:36.002
+Edit an inspection waypoint in the local east/north frame.
+
+00:00:36.002 --> 00:00:52.006
+Save a revision. PostGIS validates the route and reports the crossing of a synthetic low-link zone.
+
+00:00:52.006 --> 00:01:00.023
+Create a run with a frozen copy of plan revision 2.
+
+00:01:00.023 --> 00:01:14.002
+Start the simulator. The HTTP command is recorded before the edge process applies the transition.
+
+00:01:14.002 --> 00:01:25.009
+Compare the same reported positions in the local raster and 3D terrain.
+
+00:01:25.009 --> 00:01:39.002
+Select the ground vehicle, then return to the aerial inspection asset.
+
+00:01:39.002 --> 00:01:48.006
+GNSS and asset-link quality can change independently.
+
+00:01:48.006 --> 00:01:59.006
+The last known position stays on the map while the synthetic uncertainty radius and measurement age grow.
+
+00:01:59.006 --> 00:02:12.012
+Open a recorded finding and its processed image. These observations and media fixtures are synthetic.
+
+00:02:12.012 --> 00:02:30.007
+Review the evidence, then restore GNSS.
+
+00:02:30.007 --> 00:02:38.004
+Interrupt the complete asset link. The browser remains connected to the API.
+
+00:02:38.004 --> 00:02:48.007
+The reported pose is stale. A hold command cannot be applied over the interrupted link.
+
+00:02:48.007 --> 00:03:04.006
+Restore the link. The edge uploads its durable backlog, and duplicate records are reconciled.
+
+00:03:04.006 --> 00:03:15.185
+Finish this inspection run with an explicit abort. Its accepted records remain available for replay.
+
+00:03:15.185 --> 00:03:33.526
+Open the recorded mission. The replay clock drives both spatial views and the telemetry inspector.
+
+00:03:33.526 --> 00:03:40.007
+Step to a finding, then play the indexed recording at four times speed.
+
+00:03:40.007 --> 00:03:54.019
+Pause and seek backward. The worker reconstructs state in event-time order after received backfill.
+
+00:03:54.019 --> 00:04:10.012
+Select the next observation to see its linked location and image.
+
+00:04:10.012 --> 00:04:20.010
+Return to live through a current snapshot and resume the stream from its cursor.
+
+00:04:20.010 --> 00:04:30.005
+Inspect canonical ingestion counts, permanent loss, duplicate reconciliation and client coalescing.
+
+00:04:30.005 --> 00:04:40.025
+The diagnostics API measured HTTP p95 at 1049.17 ms across its most recent 1024 requests.
+
+00:04:40.025 --> 00:04:49.007
+Return to the mission and open the persisted human-readable inspection export.
+
+00:04:49.007 --> 00:04:58.012
+PostGIS stores the plan, run and canonical events. The edge persists its outbox in SQLite. The S3 store serves the synthetic evidence images.
+
+00:04:58.012 --> 00:05:00.000
+End of field inspection.

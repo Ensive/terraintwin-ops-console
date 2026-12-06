@@ -1,0 +1,110 @@
+{
+  "started_at": "2026-12-06T18:30:47.373351+00:00",
+  "source": "actual Compose edge, FastAPI, PostgreSQL/PostGIS and S3 worker",
+  "checks": {
+    "process_restart": {
+      "before_ms": 1000,
+      "after_ms": 1950,
+      "before_epoch": "f6f9720c-7eac-4bfb-97b6-116149f295ce",
+      "after_epoch": "7cbc24c6-bc52-47c6-ade0-ddd2575bd4ba"
+    },
+    "gnss": {
+      "measurement_age_ms": 1400,
+      "uncertainty_m": 25.0,
+      "connected": true,
+      "return_home": "rejected"
+    },
+    "link_outage": {
+      "last_remote_pose_ms": 10850,
+      "local_only_queue": 40,
+      "local_only_lost": 407,
+      "local_only_time_ms": 14200,
+      "hold": "rejected",
+      "remote_queue_report_frozen": true
+    },
+    "thumbnail": {
+      "bytes": 29586,
+      "media_id": "ed2c7664-7059-4301-9f70-c70de0fd7875",
+      "type": "jpeg"
+    },
+    "reconciliation": {
+      "canonical_cursor": 246,
+      "unique_edge_events": 226,
+      "committed_duplicates": 10,
+      "permanent_loss": 605,
+      "generated": 831,
+      "buffered": 0,
+      "explicit_gaps": [
+        {
+          "end_ms": 2750,
+          "start_ms": 2000,
+          "lost_count": 31
+        },
+        {
+          "end_ms": 3550,
+          "start_ms": 2750,
+          "lost_count": 26
+        },
+        {
+          "end_ms": 4100,
+          "start_ms": 3600,
+          "lost_count": 13
+        },
+        {
+          "end_ms": 4400,
+          "start_ms": 4150,
+          "lost_count": 4
+        },
+        {
+          "end_ms": 5200,
+          "start_ms": 4650,
+          "lost_count": 23
+        },
+        {
+          "end_ms": 6550,
+          "start_ms": 5200,
+          "lost_count": 47
+        },
+        {
+          "end_ms": 8400,
+          "start_ms": 6550,
+          "lost_count": 69
+        },
+        {
+          "end_ms": 11350,
+          "start_ms": 8450,
+          "lost_count": 112
+        },
+        {
+          "end_ms": 18300,
+          "start_ms": 11400,
+          "lost_count": 278
+        },
+        {
+          "end_ms": 18550,
+          "start_ms": 18550,
+          "lost_count": 2
+        }
+      ],
+      "backfilled_records": 16,
+      "latest_pose_matches_event_time_replay": true,
+      "epochs": {
+        "f6f9720c-7eac-4bfb-97b6-116149f295ce": [
+          0,
+          1700
+        ],
+        "7cbc24c6-bc52-47c6-ade0-ddd2575bd4ba": [
+          1750,
+          19700
+        ]
+      }
+    },
+    "terminal": {
+      "state": "aborted",
+      "delayed_resume": "rejected"
+    }
+  },
+  "run_id": "4e5b3941-c8f7-4d7c-ac31-ddff1de000c3",
+  "mission_id": "f4e40cd6-1b64-4fdb-915f-13084329c839",
+  "finished_at": "2026-12-06T18:31:12.425842+00:00"
+}

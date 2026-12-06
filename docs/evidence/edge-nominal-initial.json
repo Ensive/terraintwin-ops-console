@@ -1,0 +1,14 @@
+{
+  "run_id": "a6b91f0a-ad7c-462a-af33-4068908caafa",
+  "source": "Initial 32 s nominal experiment under concurrent application verification. Script timed out waiting 25 s for terminal drain. Later Docker Compose logs and a read-only query of the SQLite checkpoint supplied the counts below.",
+  "scenario": "nominal",
+  "pose_rate_hz_per_asset": 20,
+  "assets": 2,
+  "final_sim_time_ms": 39700,
+  "outbox_count_at_recovery": 766,
+  "terminal_drain_over_seconds": 25,
+  "eventual_generated": 1638,
+  "eventual_committed": 1638,
+  "eventual_permanent_loss": 0,
+  "eventual_queue": 0
+}

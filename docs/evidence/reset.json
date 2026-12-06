@@ -1,0 +1,17 @@
+{
+  "project": "terraintwin-reset-proof",
+  "port": 4182,
+  "discarded_test_mission": "b3dc8bf6-5518-4aa4-b47a-75ac269e91dc",
+  "old_seed_run": "1a5daa63-ed25-43b1-89c7-264c72717585",
+  "new_seed_run": "9949b30a-6c5a-47e8-8532-e47de8c079c3",
+  "fresh_missions": [
+    "riverside-bridge"
+  ],
+  "readiness": {
+    "ok": true,
+    "schema": "0004"
+  },
+  "unaffected_primary_port": 4180,
+  "unaffected_primary_run": "a20cf67c-019b-41b7-95d2-72000d066945",
+  "primary_committed_events": 230
+}

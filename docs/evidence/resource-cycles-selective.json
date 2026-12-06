@@ -1,0 +1,333 @@
+{
+  "browser": "158.0.8127.108",
+  "hardware": "Apple M1 Pro",
+  "headed": true,
+  "viewport": "1440x960 DPR 1",
+  "mode": "frozen recorded event-time history",
+  "run": "068c524f-4254-4d35-9f73-c3e387cc7eb8",
+  "url": "http://127.0.0.1:4180",
+  "measurements": [
+    {
+      "cycle": 1,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 0,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 8168012,
+      "totalSize": 8814592,
+      "embedderHeapUsedSize": 2199976,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259
+    },
+    {
+      "cycle": 2,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 1,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 8441244,
+      "totalSize": 9076736,
+      "embedderHeapUsedSize": 2003040,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259,
+      "globalListeners": {
+        "window": {
+          "scroll": 1,
+          "mousemove": 1,
+          "pointerdown": 1,
+          "pointerup": 1,
+          "touchstart": 1,
+          "touchend": 1,
+          "touchcancel": 1,
+          "mousedown": 1,
+          "mouseup": 1,
+          "click": 1,
+          "auxclick": 1,
+          "dblclick": 1,
+          "contextmenu": 1,
+          "popstate": 1,
+          "resize": 2,
+          "dppxchange": 2,
+          "visibilitychange": 1,
+          "online": 1,
+          "offline": 1,
+          "__playwright_global_listeners_check__": 1
+        },
+        "document": {
+          "selectionchange": 1
+        }
+      }
+    },
+    {
+      "cycle": 3,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 2,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 8713240,
+      "totalSize": 9338880,
+      "embedderHeapUsedSize": 2007376,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259
+    },
+    {
+      "cycle": 4,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 3,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 8869044,
+      "totalSize": 9601024,
+      "embedderHeapUsedSize": 2015600,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259
+    },
+    {
+      "cycle": 5,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 4,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 9221968,
+      "totalSize": 9863168,
+      "embedderHeapUsedSize": 2020800,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259
+    },
+    {
+      "cycle": 6,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 5,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 9273164,
+      "totalSize": 10125312,
+      "embedderHeapUsedSize": 2024216,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259,
+      "globalListeners": {
+        "window": {
+          "scroll": 1,
+          "mousemove": 1,
+          "pointerdown": 1,
+          "pointerup": 1,
+          "touchstart": 1,
+          "touchend": 1,
+          "touchcancel": 1,
+          "mousedown": 1,
+          "mouseup": 1,
+          "click": 1,
+          "auxclick": 1,
+          "dblclick": 1,
+          "contextmenu": 1,
+          "popstate": 1,
+          "resize": 2,
+          "dppxchange": 2,
+          "visibilitychange": 1,
+          "online": 1,
+          "offline": 1,
+          "__playwright_global_listeners_check__": 1
+        },
+        "document": {
+          "selectionchange": 1
+        }
+      }
+    },
+    {
+      "cycle": 7,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 6,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 9345192,
+      "totalSize": 10387456,
+      "embedderHeapUsedSize": 2027776,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259
+    },
+    {
+      "cycle": 8,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 7,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 9474952,
+      "totalSize": 9863168,
+      "embedderHeapUsedSize": 2032232,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259
+    },
+    {
+      "cycle": 9,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 8,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 9853364,
+      "totalSize": 10125312,
+      "embedderHeapUsedSize": 2035368,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259
+    },
+    {
+      "cycle": 10,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 9,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 9898308,
+      "totalSize": 10649600,
+      "embedderHeapUsedSize": 2039088,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259
+    },
+    {
+      "cycle": 11,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 10,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 9936752,
+      "totalSize": 10911744,
+      "embedderHeapUsedSize": 2045816,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259
+    },
+    {
+      "cycle": 12,
+      "loaded": {
+        "geometries": 14,
+        "textures": 1,
+        "calls": 14
+      },
+      "retiredContexts": {
+        "collected": 11,
+        "alive": 0,
+        "lost": 1
+      },
+      "usedSize": 9963464,
+      "totalSize": 11173888,
+      "embedderHeapUsedSize": 2075784,
+      "backingStorageSize": 1934571,
+      "documents": 1,
+      "nodes": 783,
+      "jsEventListeners": 259,
+      "globalListeners": {
+        "window": {
+          "scroll": 1,
+          "mousemove": 1,
+          "pointerdown": 1,
+          "pointerup": 1,
+          "touchstart": 1,
+          "touchend": 1,
+          "touchcancel": 1,
+          "mousedown": 1,
+          "mouseup": 1,
+          "click": 1,
+          "auxclick": 1,
+          "dblclick": 1,
+          "contextmenu": 1,
+          "popstate": 1,
+          "resize": 2,
+          "dppxchange": 2,
+          "visibilitychange": 1,
+          "online": 1,
+          "offline": 1,
+          "__playwright_global_listeners_check__": 1
+        },
+        "document": {
+          "selectionchange": 1
+        }
+      }
+    }
+  ],
+  "errors": []
+}
