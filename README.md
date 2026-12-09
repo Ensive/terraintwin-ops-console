@@ -23,6 +23,8 @@ make benchmark    # long timed browser workload
 
 Verification and profiling also use Node 22.23.3, its bundled npm, python3 and Google Chrome. Install UI tools with `npm ci --prefix apps/operator-ui`. Run consequential UI states with `make storybook` on port 6006. See [operations and private VM deployment](docs/operations.md).
 
+The hosted deployment uses one DigitalOcean Droplet for the full live stack and a separate Vercel project for recorded PR previews. [Droplet deployment and verification](docs/digitalocean.md) · [Preview workflow](docs/vercel-pr-previews.md)
+
 ## Release status
 
 | Milestone | Current assessment |
