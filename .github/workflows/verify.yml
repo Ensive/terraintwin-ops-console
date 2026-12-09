@@ -15,6 +15,21 @@ jobs:
           cache-dependency-path: apps/operator-ui/package-lock.json
       - name: Verify the core stack and ROS message normalization
         run: make verify
+      - name: Build and verify the recorded PR preview
+        env:
+          VERCEL_ENV: preview
+        run: |
+          node scripts/build-web.mjs
+          node apps/operator-ui/tests/hosted-preview.mjs
+      - name: Save tested static files for the PR deployment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v4
+        with:
+          name: terrain-pr-static
+          overwrite: true
+          path: apps/operator-ui/dist/
+          if-no-files-found: error
+          retention-days: 2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

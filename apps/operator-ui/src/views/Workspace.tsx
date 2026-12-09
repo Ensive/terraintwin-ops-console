@@ -363,6 +363,7 @@ export function Workspace({
   findings,
   onFinding,
   findingId,
+  downloadable = true,
 }: {
   site: Site
   mission: Mission
@@ -371,6 +372,7 @@ export function Workspace({
   findings: Finding[]
   onFinding: (id: string) => void
   findingId: string | null
+  downloadable?: boolean
 }) {
   const selected = useOperator((s) => s.selected)
   const onAsset = selectAsset
@@ -427,7 +429,7 @@ export function Workspace({
         <Feed findingId={findingId} events={frame.timeline} onFinding={onFinding} />
         <Findings findingId={findingId} items={findings} onFinding={onFinding} />
       </div>
-      {run && (
+      {run && downloadable && (
         <footer className="workspace-foot">
           <span>Illustrative uncertainty · Scenario-defined connectivity</span>
           <div>

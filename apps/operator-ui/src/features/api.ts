@@ -20,7 +20,9 @@ export async function api<T>(
         ? detail
         : response.status === 403
           ? 'Viewer access · operator permission required'
-          : 'Request failed (' + response.status + ')',
+          : response.status === 429
+            ? 'The demo is at capacity. Try again shortly.'
+            : 'Request failed (' + response.status + ')',
     )
   }
   return response.json()
@@ -30,12 +32,14 @@ export async function localData<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error('Site fixture unavailable')
   return response.json()
 }
-export async function establishSession(): Promise<{
+export interface Session {
   role: string
   workspace: string
-}> {
+  deployment?: 'local' | 'public'
+}
+export async function establishSession(): Promise<Session> {
   const response = await fetch('/api/session', { credentials: 'same-origin' })
-  if (response.status === 401) return api('/session', 'POST', { role: 'operator' })
+  if (response.status === 401) return api<Session>('/session', 'POST', { role: 'operator' })
   if (!response.ok) throw new Error('Session unavailable (' + response.status + ')')
   return response.json()
 }

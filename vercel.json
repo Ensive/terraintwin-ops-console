@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm --prefix apps/operator-ui ci",
+  "buildCommand": "node scripts/build-web.mjs",
+  "outputDirectory": "apps/operator-ui/dist",
+  "rewrites": [{ "source": "/missions/:path*", "destination": "/index.html" }]
+}

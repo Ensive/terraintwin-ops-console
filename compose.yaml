@@ -36,7 +36,7 @@ services:
     command: server -ip=objects -ip.bind=0.0.0.0 -dir=/data -s3 -s3.config=/config/s3.json -volume.max=16 -master.volumeSizeLimitMB=32
     volumes: [objects:/data, ./deploy/s3.json:/config/s3.json:ro]
     healthcheck:
-      test: ["CMD-SHELL","wget -qO /dev/null http://127.0.0.1:9333/cluster/status"]
+      test: ["CMD","wget","-qO","/dev/null","http://127.0.0.1:8333/healthz"]
       interval: 3s
       timeout: 3s
       retries: 40

@@ -13,7 +13,7 @@ export function Playback({
   findings: Finding[]
   runs: Run[]
   runId: string
-  onRun: (id: string) => void
+  onRun?: (id: string) => void
 }) {
   const [speed, setSpeed] = useState(1)
   const times = findings.map((f) => f.sim_time_ms).sort((a, b) => a - b)
@@ -21,13 +21,15 @@ export function Playback({
     <section className="playback" aria-label="Recorded playback">
       <div className="playback-top">
         <h2>Recording playback</h2>
-        <select aria-label="Recorded run" value={runId} onChange={(e) => onRun(e.target.value)}>
-          {runs.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.id.slice(0, 12)} · {r.state}
-            </option>
-          ))}
-        </select>
+        {onRun && (
+          <select aria-label="Recorded run" value={runId} onChange={(e) => onRun(e.target.value)}>
+            {runs.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.id.slice(0, 12)} · {r.state}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       <div className="playback-controls">
         <button

@@ -2,6 +2,9 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
+  define: {
+    'import.meta.env.VITE_TERRAIN_PREVIEW': JSON.stringify(process.env.VITE_TERRAIN_PREVIEW ?? 'false'),
+  },
   server: {
     host: "127.0.0.1",
     port: 4173,

@@ -423,6 +423,15 @@ main {
   margin: 0 auto;
   padding: 26px 28px 16px;
 }
+.recorded-preview {
+  max-width: 1540px;
+}
+.preview-source {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 20px 0;
+}
 .heading {
   display: flex;
   justify-content: space-between;

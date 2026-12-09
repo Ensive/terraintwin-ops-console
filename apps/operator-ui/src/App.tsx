@@ -17,7 +17,7 @@ import {
   Route,
   X,
 } from 'lucide-react'
-import { api, establishSession, localData } from './features/api'
+import { api, establishSession, localData, type Session } from './features/api'
 import { errorText, sourceName, type Finding, type Mission, type Run, type Site } from './features/models'
 import { navigate, useOperator, type Page } from './features/operator'
 import { loadReplay, returnLive, setReplay, useTelemetry } from './data/telemetry'
@@ -30,7 +30,6 @@ import { Playback } from './features/Playback'
 import { DiagnosticsView } from './features/Diagnostics'
 import FindingDetail from './features/FindingDetail'
 import TerrainMap from './views/TerrainMap'
-import './styles.css'
 const tabs = [
   ['live', 'Mission overview', LayoutDashboard],
   ['plan', 'Route planner', Route],
@@ -210,7 +209,7 @@ export default function App() {
     },
   })
   const changeRole = useMutation({
-    mutationFn: (role: string) => api<{ role: string; workspace: string }>('/session', 'POST', { role }),
+    mutationFn: (role: string) => api<Session>('/session', 'POST', { role }),
     onSuccess: (s) => {
       qc.setQueryData(['session'], s)
       setProfile(false)
@@ -249,6 +248,8 @@ export default function App() {
     session.data?.role === 'operator' &&
     page !== 'replay' &&
     frame.mode !== 'replay'
+  const publicSession = session.data?.deployment === 'public'
+  const canChangeRole = !!session.data && !publicSession
   const selectMission = (id: string) => {
     navigate({ missionId: id, page: 'live', findingId: null, runId: null })
     setNavOpen(false)
@@ -305,12 +306,12 @@ export default function App() {
               <Box size={17} />
             </span>
             <span>
-              <b>Local simulator</b>
+              <b>{publicSession ? 'Hosted simulator' : 'Local simulator'}</b>
               <small>{sourceName(run)}</small>
             </span>
           </div>
           <div className="profile-wrap">
-            {profile && (
+            {profile && canChangeRole && (
               <div className="profile-menu">
                 <b>Demo identity</b>
                 {['viewer', 'operator'].map((r) => (
@@ -325,16 +326,28 @@ export default function App() {
                 {changeRole.error && <Notice>{errorText(changeRole.error)}</Notice>}
               </div>
             )}
-            <button className="profile" onClick={() => setProfile(!profile)} aria-expanded={profile}>
-              <span className="avatar">
-                <CircleUserRound size={20} />
-              </span>
-              <span>
-                <b>Local {session.data?.role ?? 'session'}</b>
-                <small>Riverside workspace</small>
-              </span>
-              <ChevronDown size={14} />
-            </button>
+            {canChangeRole ? (
+              <button className="profile" onClick={() => setProfile(!profile)} aria-expanded={profile}>
+                <span className="avatar">
+                  <CircleUserRound size={20} />
+                </span>
+                <span>
+                  <b>Local {session.data?.role ?? 'session'}</b>
+                  <small>Riverside workspace</small>
+                </span>
+                <ChevronDown size={14} />
+              </button>
+            ) : (
+              <div className="profile">
+                <span className="avatar">
+                  <CircleUserRound size={20} />
+                </span>
+                <span>
+                  <b>{publicSession ? 'Demo operator' : 'Demo session'}</b>
+                  <small>{publicSession ? 'Your private workspace' : 'Connecting to workspace'}</small>
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </aside>

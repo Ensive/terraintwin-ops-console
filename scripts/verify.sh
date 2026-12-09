@@ -2,7 +2,7 @@
 # Independent acceptance stack. Existing demo data and ports stay available.
 set -euo pipefail
 export DEMO_PORT=${VERIFY_PORT:-4181}
-compose=(docker compose -p terraintwin-verify -f compose.yaml)
+compose=(docker compose -p terraintwin-verify -f "$PWD/compose.yaml")
 trap 'if [[ $? != 0 ]]; then "${compose[@]}" logs --tail=100 init api objects web; fi; "${compose[@]}" down -v' EXIT
 "${compose[@]}" up --build -d
 endpoint=$("${compose[@]}" port web 80)

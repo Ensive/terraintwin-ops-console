@@ -1,0 +1,122 @@
+name: Publish recorded PR preview
+
+on:
+  workflow_run:
+    workflows: [TerrainTwin acceptance]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/verify.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      vars.TERRAIN_PREVIEW_PROJECT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      statuses: write
+      id-token: write
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      VERCEL_PROJECT_ID: ${{ vars.TERRAIN_PREVIEW_PROJECT_ID }}
+    steps:
+      # This workflow comes from the default branch. Never check out PR code in this job.
+      - name: Fetch the static artifact from this successful run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state=pending -f context='TerrainTwin / recorded preview' \
+            -f description='Publishing tested static files' --silent
+          artifact=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" |
+            jq -er --arg sha "$HEAD_SHA" --argjson run "$RUN_ID" '
+              [.[] | .artifacts[] | select(.name == "terrain-pr-static" and (.expired | not)
+                and .workflow_run.id == $run and .workflow_run.head_sha == $sha
+                and .size_in_bytes < 67108864)] | select(length == 1) | .[0].id')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/preview.zip"
+
+      - name: Package plain files with trusted routing
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3 - <<'PY'
+          import json, re, shutil, stat, zipfile
+          from pathlib import Path
+
+          output = Path("publish/.vercel/output")
+          static = output / "static"
+          static.mkdir(parents=True)
+          allowed = re.compile(r"(?:index\.html|(?:assets|site)/[A-Za-z0-9_/-]+[A-Za-z0-9_.-]*\.(?:js|css|json|jpg|jpeg|png|svg|webp|woff2?|ico))\Z")
+          with zipfile.ZipFile("preview.zip") as archive:
+              files = archive.infolist()
+              if len(files) > 1024 or sum(f.file_size for f in files) > 64 * 1024 * 1024:
+                  raise ValueError("Static preview exceeds the publication limit")
+              for entry in files:
+                  if entry.is_dir():
+                      continue
+                  name = entry.filename
+                  mode = stat.S_IFMT(entry.external_attr >> 16)
+                  if (not allowed.fullmatch(name) or mode not in (0, stat.S_IFREG)
+                          or any(not part or part.startswith(".") for part in name.split("/"))):
+                      raise ValueError("Unexpected static artifact entry")
+                  target = static / name
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with archive.open(entry) as source, target.open("xb") as dest:
+                      shutil.copyfileobj(source, dest)
+          if not (static / "index.html").is_file():
+              raise ValueError("Missing entry page")
+          (output / "config.json").write_text(json.dumps({
+              "version": 3,
+              "routes": [{"handle": "filesystem"}, {"src": "^/missions(?:/.*)?$", "dest": "/index.html"}]
+          }))
+          PY
+
+      - name: Install pinned deployment CLI
+        run: npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund vercel@68.9.0
+
+      - name: Authenticate to the isolated preview project
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ vars.TERRAIN_PREVIEW_ORG_ID }}
+          policy: ${{ vars.TERRAIN_PREVIEW_POLICY_ID }}
+          audience: https://github.com/${{ github.repository }}/recorded-previews
+
+      - name: Deploy the static bundle
+        working-directory: ${{ runner.temp }}/publish
+        id: deploy
+        run: |
+          set -euo pipefail
+          cli="$RUNNER_TEMP/tools/node_modules/.bin/vercel"
+          "$cli" api "/v9/projects/$VERCEL_PROJECT_ID" --method GET --raw |
+            jq -e --arg org "$VERCEL_ORG_ID" --arg id "$VERCEL_PROJECT_ID" \
+              '.id == $id and .accountId == $org and .name == "terraintwin-pr-previews"' >/dev/null
+          jq -n --arg org "$VERCEL_ORG_ID" --arg id "$VERCEL_PROJECT_ID" \
+            '{orgId: $org, projectId: $id}' > .vercel/project.json
+          "$cli" deploy --prebuilt --environment preview --yes --json > "$RUNNER_TEMP/deployed.json"
+          url=$(jq -er '(.deployment.url // .url) | sub("^https://"; "") |
+            select(test("^[a-z0-9-]+\\.vercel\\.app$")) | "https://" + .' "$RUNNER_TEMP/deployed.json")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Link the preview to the pull request commit
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          if [ -n "$PREVIEW_URL" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+              -f state=success -f context='TerrainTwin / recorded preview' \
+              -f description='Open the recorded inspection preview' -f target_url="$PREVIEW_URL" --silent
+            echo "[Open recorded preview]($PREVIEW_URL)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+              -f state=error -f context='TerrainTwin / recorded preview' \
+              -f description='Preview publication did not finish' \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+          fi

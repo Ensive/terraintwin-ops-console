@@ -13,3 +13,6 @@ test-results/
 *.tsbuildinfo
 .ruff_cache/
 *.pyc
+.vercel
+.env*
+!.env.example

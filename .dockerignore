@@ -6,5 +6,7 @@
 **/storybook-static
 docs
 .local
+.vercel
+.env*
 **/test-results
 **/playwright-report

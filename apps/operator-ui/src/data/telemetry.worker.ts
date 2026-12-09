@@ -171,6 +171,44 @@ async function connect(fresh = true) {
   }
 }
 let historyRequest = new AbortController()
+function installRecording(events: unknown[], revision: number, startMs: number, note: string | null) {
+  if (!Number.isSafeInteger(revision) || events.length !== revision || revision > 200000)
+    throw new Error('Invalid recording length')
+  const index = new Index()
+  for (const [i, event] of events.entries()) {
+    if (!canonical(event, id) || event.cursor !== i + 1) throw new Error('Invalid recording event')
+    index.add(event)
+  }
+  index.finalize()
+  history = index
+  frame.replayRevision = revision
+  frame.replayFindingIds = index.activity.filter((e) => e.type === 'observation').map((e) => e.event_id)
+  closeConnection()
+  frame.mode = 'replay'
+  frame.stream = 'disconnected'
+  frame.timeMs = Math.max(0, Math.min(startMs, index.duration))
+  frame.playing = false
+  frame.speed = 1
+  frame.metrics.cursor = revision
+  frame.metrics.cacheEvents = events.length
+  frame.metrics.gaps = index.activity.filter((e) => e.type === 'gap').length
+  frame.error = note
+  emit(true)
+}
+
+async function loadBundled(url: string, revision: number, startMs: number) {
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('The preview recording could not be downloaded')
+    const events: unknown = await response.json()
+    if (!Array.isArray(events)) throw new Error('Invalid preview recording')
+    installRecording(events, revision, startMs, null)
+  } catch (error) {
+    frame.error = String(error)
+    frame.stream = 'disconnected'
+    emit(true)
+  }
+}
 async function load(token: number) {
   historyRequest.abort()
   historyRequest = new AbortController()
@@ -218,26 +256,7 @@ async function load(token: number) {
       cacheNote = 'Offline · cached revision ' + revision
     }
     if (seq !== loadGeneration) throw new Error('Recording request superseded')
-    const index = new Index()
-    for (const e of events) {
-      if (!canonical(e, id)) throw new Error('Invalid cached recording')
-      index.add(e)
-    }
-    index.finalize()
-    history = index
-    frame.replayRevision = revision
-    frame.replayFindingIds = index.activity.filter((e) => e.type === 'observation').map((e) => e.event_id)
-    closeConnection()
-    frame.mode = 'replay'
-    frame.stream = 'disconnected'
-    frame.timeMs = 0
-    frame.playing = false
-    frame.speed = 1
-    frame.metrics.cursor = revision
-    frame.metrics.cacheEvents = events.length
-    frame.metrics.gaps = index.activity.filter((e) => e.type === 'gap').length
-    frame.error = cacheNote
-    emit(true)
+    installRecording(events, revision, 0, cacheNote)
     postMessage({ kind: 'done', token })
   } catch (err) {
     postMessage({ kind: 'done', token, error: String(err) })
@@ -250,7 +269,8 @@ self.onmessage = ({ data }) => {
       break
     case 'init':
       id = data.id
-      void connect()
+      if (data.recording) void loadBundled(data.recording.url, data.recording.revision, data.recording.startMs)
+      else void connect()
       break
     case 'disconnect':
       closeConnection()
