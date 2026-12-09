@@ -2,6 +2,8 @@
 
 The production hostname is `terrain.ensive.dev`. A single persistent x86-64 Ubuntu Droplet runs Caddy, the compiled web application, FastAPI, PostgreSQL/PostGIS, SeaweedFS, the media worker and the simulator. The browser uses its own HTTPS origin for HTTP, downloads and WebSockets. Vercel hosts a separate recorded preview for pull requests. The ROS and Gazebo profiles stay off the public instance.
 
+The local HTTPS rehearsal of revision `b4ab8fc` migrated a fresh database to 0005 and passed both browser journeys in 14.7 seconds. Ten Docker samples across the seven running service containers ranged from 261 to 376 MiB during the journey. These measurements exclude the OS and Docker daemon and cover a single operator. A 1 GiB Basic Droplet with off-host image builds is the initial sizing recommendation. Check memory, free disk and response times again on the actual VM. [Public operating limits](../services/api/PUBLIC.md)
+
 ## Provision and deploy
 
 1. Use a Basic Regular x86-64 Droplet. Select the approved monthly price and region. Ubuntu with Docker Engine and Compose v2.24.4 or newer is required for the `!reset` port override. The inexpensive instance serves prebuilt images. Local verification, image builds and browser benchmarks run elsewhere.
