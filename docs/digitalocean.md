@@ -4,6 +4,12 @@ The production hostname is `terrain.ensive.dev`. A single persistent x86-64 Ubun
 
 The local HTTPS rehearsal of revision `b4ab8fc` migrated a fresh database to 0005 and passed both browser journeys in 14.7 seconds. Ten Docker samples across the seven running service containers ranged from 261 to 376 MiB during the journey. These measurements exclude the OS and Docker daemon and cover a single operator. A 1 GiB Basic Droplet with off-host image builds is the initial sizing recommendation. Check memory, free disk and response times again on the actual VM. [Public operating limits](../services/api/PUBLIC.md)
 
+## Live deployment verified December 9, 2026
+
+The public hostname resolves to the London Droplet `terraintwin-prod` at `188.166.153.191`. DigitalOcean supplied one Regular Basic 1 vCPU / 1 GiB / 25 GiB instance at a base price of $6/month. Vercel hosts the DNS zone. Caddy obtained the public Let's Encrypt certificate on the Droplet. The running images were built from `8121c9722d38fc9ca10ac9fb8dfcb3441061a345`, the head of the merged deployment PR. [Live console](https://terrain.ensive.dev) · [Deployment PR](https://github.com/Ensive/terraintwin-ops-console/pull/1)
+
+An external client validated HTTPS and received a healthy schema 0005. Both Playwright journeys passed on the actual public URL in 17.0 seconds, including route revision, applied commands, two observed assets, split terrain, image upload and review, abort, replay, export, and the mobile keyboard path. A separate two-browser check verified cookies, reload continuity, private mission/run reads and the blocked public edge endpoint. The exact-SHA PR preview passed its authenticated Chromium walkthrough after the GitHub publisher deployed it. [Readiness](https://terrain.ensive.dev/api/ready) · [Acceptance run](https://github.com/Ensive/terraintwin-ops-console/actions/runs/48314113799) · [Preview publisher](https://github.com/Ensive/terraintwin-ops-console/actions/runs/48314754322)
+
 ## Provision and deploy
 
 1. Use a Basic Regular x86-64 Droplet. Select the approved monthly price and region. Ubuntu with Docker Engine and Compose v2.24.4 or newer is required for the `!reset` port override. The inexpensive instance serves prebuilt images. Local verification, image builds and browser benchmarks run elsewhere.

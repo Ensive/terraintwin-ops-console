@@ -29,7 +29,7 @@ The final clean-start run migrated an empty database to 0004 and passed **54 tes
 
 The ROS 2 recording persisted 230 canonical records (204 poses). The Gazebo recording persisted 375 (342 poses). Both froze the remote snapshot during an injected asset-link outage and continued a single run-relative clock across a real container restart. Independent subscribers compared received ENU positions with the application's geographic recordings. The nearest positions matched within 0.0005 m on these synthetic fixtures. After reloading, reselecting the UGV at the same timestamp reproduced the telemetry values and map position in Chrome. [Middleware execution](../integrations/ros2/README.md) · [Headless world execution](../integrations/gazebo/README.md) · [Replication commands](robotics.md)
 
-The release verdict applies to the local portfolio scope. A public deployment, real navigation and flight safety, validated radio performance, multi-tenant identity and multi-replica delivery have no acceptance evidence here.
+These original runs cover the local portfolio scope. The later DigitalOcean deployment added public HTTPS and anonymous visitor isolation. Real navigation, flight safety, calibrated radio behavior and multi-replica delivery remain outside the verified scope. [Public deployment and executed checks](digitalocean.md)
 
 ## Core acceptance
 

@@ -2,6 +2,8 @@
 
 An operator investigating storm damage at the fictional Riverside Bridge can revise an inspection route, dispatch two software-simulated vehicles, compare their reported positions on a shared 2D/3D site, review image evidence and reconstruct an interrupted run.
 
+[Open the live console](https://terrain.ensive.dev). Each visitor gets a private, 30-minute simulator workspace. [Hosted deployment evidence](docs/digitalocean.md)
+
 ![Running Riverside Bridge inspection with a local terrain raster, reported asset positions and linked observations](docs/evidence/overview.png)
 
 ## Run the demo
