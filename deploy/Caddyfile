@@ -1,0 +1,10 @@
+{$SITE_HOST} {
+	encode zstd gzip
+	header Strict-Transport-Security max-age=31536000
+	request_body {
+		max_size 6MB
+	}
+	@internal path /api/edge /api/edge/* /docs /redoc /openapi.json
+	respond @internal 404
+	reverse_proxy web:80
+}

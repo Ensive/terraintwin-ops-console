@@ -1,0 +1,51 @@
+# Single-host production. Caddy is the only service with published host ports.
+x-origin-env: &origin-env
+  DATABASE_URL: postgresql+psycopg://terrain:${VM_DB_PASSWORD:?initialize VM settings}@db:5432/terrain
+  S3_SECRET_KEY: ${VM_OBJECT_SECRET:?initialize VM settings}
+  DEMO_MODE: public
+  ALLOWED_ORIGINS: ${VM_PUBLIC_ORIGIN:-https://terrain.ensive.dev}
+
+services:
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${VM_DB_PASSWORD:?initialize VM settings}
+  objects:
+    restart: unless-stopped
+    volumes:
+      - ./.local/vm/s3.json:/config/s3.json:ro
+  init:
+    image: terraintwin-vm-api:${VM_IMAGE_TAG:-local}
+    environment: *origin-env
+  api:
+    image: terraintwin-vm-api:${VM_IMAGE_TAG:-local}
+    restart: unless-stopped
+    environment: *origin-env
+  worker:
+    image: terraintwin-vm-api:${VM_IMAGE_TAG:-local}
+    restart: unless-stopped
+    environment: *origin-env
+  edge:
+    image: terraintwin-vm-edge:${VM_IMAGE_TAG:-local}
+    restart: unless-stopped
+  web:
+    image: terraintwin-vm-web:${VM_IMAGE_TAG:-local}
+    restart: unless-stopped
+    ports: !reset []
+  gateway:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      web: {condition: service_healthy}
+    environment:
+      SITE_HOST: ${VM_HOSTNAME:-terrain.ensive.dev}
+    ports:
+      - "${VM_BIND_IP:-0.0.0.0}:${VM_HTTP_PORT:-80}:80"
+      - "${VM_BIND_IP:-0.0.0.0}:${VM_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy-config:/config
+volumes:
+  certificates: {}
+  caddy-config: {}

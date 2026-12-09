@@ -612,3 +612,87 @@ def test_external_mode_uniqueness_across_missions_and_concurrent_creators(run):
     c.post(f"/api/runs/{capture['id']}/finish-capture")
     c.post(f"/api/runs/{second.json()['id']}/finish-capture")
     assert create(other["id"]).status_code == 201
+
+
+def test_public_guest_isolation_capacity_and_cleanup(monkeypatch):
+    from app import guests
+
+    origin = "https://terrain.example.test"
+    monkeypatch.setattr(security, "PUBLIC", True)
+    monkeypatch.setattr(security, "MODE", "public")
+    monkeypatch.setattr(security, "ORIGINS", {origin})
+    monkeypatch.setattr(guests, "MAX_ACTIVE", 2)
+    with (
+        TestClient(app, base_url=origin, headers={"Origin": origin}) as a,
+        TestClient(app, base_url=origin, headers={"Origin": origin}) as b,
+        TestClient(app, base_url=origin) as outsider,
+    ):
+        assert outsider.post("/api/session", json={}).status_code == 403
+        assert (
+            outsider.post("/api/session", headers={"Origin": origin + ".other"}, json={}).status_code == 403
+        )
+        first = a.post("/api/session", json={})
+        assert first.status_code == 200 and first.json()["deployment"] == "public"
+        cookie = first.headers["set-cookie"].lower()
+        assert "secure" in cookie and "httponly" in cookie and "samesite=strict" in cookie
+        assert a.post("/api/session", json={"role": "operator"}).json() == first.json()
+        assert a.post("/api/session", json={"role": "viewer"}).status_code == 403
+        assert a.get("/api/session").json() == first.json()
+        assert b.post("/api/session", json={}).json()["workspace"] != first.json()["workspace"]
+        assert outsider.post("/api/session", headers={"Origin": origin}, json={}).status_code == 429
+        m = a.get("/api/missions").json()[0]
+        r = a.get(f"/api/missions/{m['id']}/runs").json()[0]
+        base = f"/api/runs/{r['id']}"
+        assert b.get("/api/missions/" + m["id"]).status_code == 404
+        for path in ("", "/snapshot", "/findings", "/commands", "/events", "/export", "/diagnostics"):
+            assert b.get(base + path).status_code == 404
+        with pytest.raises(WebSocketDisconnect):
+            with b.websocket_connect(base + "/stream"):
+                pass
+        assert b.post(base + "/commands", json=intent("start", 0)).status_code == 404
+        assert a.post(f"/api/missions/{m['id']}/runs", json={"source_mode": "ros2"}).status_code == 403
+        assert a.post(f"/api/missions/{m['id']}/runs", json={}).status_code == 201
+        assert a.post(f"/api/missions/{m['id']}/runs", json={}).status_code == 429
+        assert a.get("/api/edge/runs").status_code == 403
+        assert r["id"] in [v["id"] for v in outsider.get("/api/edge/runs", headers=HEAD).json()]
+        observation = envelope(
+            m,
+            r,
+            1,
+            2000,
+            "observation",
+            {"position": site()["route"][0], "title": "Synthetic crack", "description": "Fixture"},
+        )
+        ingested = outsider.post(f"/api/edge/{r['id']}/events", headers=HEAD, json={"events": [observation]})
+        assert ingested.status_code == 200, ingested.text
+        fid = observation["event_id"]
+        upload = f"/api/findings/{fid}/media"
+        image = io.BytesIO()
+        Image.new("RGB", (4, 4), "red").save(image, "PNG")
+        files = {"file": ("sample.png", image.getvalue(), "image/png")}
+        assert b.post(upload, files=files, headers={"Idempotency-Key": "x"}).status_code == 404
+        monkeypatch.setattr(guests, "MAX_UPLOADS", 1)
+        added = a.post(upload, files=files, headers={"Idempotency-Key": "x"})
+        assert added.status_code == 202, added.text
+        assert (
+            a.post(upload, files=files, headers={"Idempotency-Key": "x"}).json()["id"] == added.json()["id"]
+        )
+        assert a.post(upload, files=files, headers={"Idempotency-Key": "y"}).status_code == 429
+        assert b.get(added.json()["url"]).status_code == 404
+        while process_job():
+            pass
+        assert a.get(added.json()["thumbnail_url"]).status_code == 200
+        assert a.post(base + "/commands", json=intent("start", 0)).status_code == 200
+        monkeypatch.setattr(guests, "MAX_WRITES", 1)
+        assert a.post("/api/missions", json={"name": "Over budget"}).status_code == 429
+        sid = security.session(a.cookies.get("terrain_session")).session_id
+        with engine.begin() as db:
+            query(
+                db, "UPDATE browser_session SET expires_at=now()-interval '3 minutes' WHERE id=:sid", sid=sid
+            )
+            guests.retire_expired(db)
+        assert a.get("/api/session").status_code == 401
+        assert outsider.get(f"/api/edge/{r['id']}/retention", headers=HEAD).json() == {"retained": False}
+        assert media.storage().list_objects_v2(Bucket=media.BUCKET, Prefix=r["id"] + "/")["KeyCount"] == 0
+        assert len(b.get("/api/missions").json()) == 1
+        assert outsider.post("/api/session", headers={"Origin": origin}, json={}).status_code == 200

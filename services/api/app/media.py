@@ -7,7 +7,8 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 from fastapi import HTTPException
 
-from .db import one, rows, uid, audit, correlation
+from . import security
+from .db import one, rows, uid, audit, correlation, query
 
 BUCKET = os.environ.get("S3_BUCKET", "terraintwin")
 MAX_BYTES = 5 * 1024 * 1024
@@ -105,6 +106,18 @@ def upload(db, fid, ident, file, idem):
         if existing[0]["digest"] != digest:
             raise HTTPException(409, "Upload key conflicts with an earlier file")
         return links(existing[0])
+    if security.PUBLIC:
+        from .guests import MAX_UPLOADS
+
+        attached = query(
+            db,
+            """SELECT count(*) FROM media a JOIN finding f ON f.id=a.finding_id
+            JOIN run r ON r.id=f.run_id JOIN mission m ON m.id=r.mission_id
+            WHERE m.workspace=:ws AND a.fixture IS NULL""",
+            ws=ident.workspace,
+        ).scalar_one()
+        if attached >= MAX_UPLOADS:
+            raise HTTPException(429, "Private workspace upload limit reached")
     media_id = uid()
     # Deterministic scoped object key makes retry after an interrupted DB commit overwrite the same bytes.
     key = f"{finding['run_id']}/{fid}/{digest}/source"

@@ -4,26 +4,31 @@ import { chromium, expect } from '@playwright/test'
 import { preview } from 'vite'
 
 // Serve the already-built, backend-free artifact. Disable the usual local Vite proxy.
-const server = await preview({
+const remote = process.env.PREVIEW_SMOKE_URL
+const server = remote ? null : await preview({
   configFile: false,
   root: fileURLToPath(new URL('../', import.meta.url)),
   preview: { host: '127.0.0.1', port: 0 },
 })
-const origin = 'http://127.0.0.1:' + server.httpServer.address().port
+const origin = remote ? new URL(remote).origin : 'http://127.0.0.1:' + server.httpServer.address().port
 const unexpected = []
-server.httpServer.on('request', (req) => {
+server?.httpServer.on('request', (req) => {
   if (req.method !== 'GET' || req.url.startsWith('/api/')) unexpected.push([req.method, req.url])
 })
-server.httpServer.on('upgrade', (req) => unexpected.push(['websocket', req.url]))
+server?.httpServer.on('upgrade', (req) => unexpected.push(['websocket', req.url]))
 let browser
 try {
   browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' })
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   context.on('request', (request) => {
-    if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== origin)
-      unexpected.push(['external', request.url()])
+    if (/^https?:/.test(request.url())) {
+      const url = new URL(request.url())
+      if (url.origin !== origin || request.method() !== 'GET' || url.pathname.startsWith('/api/'))
+        unexpected.push([request.method(), request.url()])
+    }
   })
   const page = await context.newPage()
+  page.on('websocket', (socket) => unexpected.push(['websocket', socket.url()]))
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   await page.goto(origin)
@@ -61,5 +66,5 @@ try {
   )
 } finally {
   await browser?.close()
-  await new Promise((resolve) => server.httpServer.close(resolve))
+  if (server) await new Promise((resolve) => server.httpServer.close(resolve))
 }

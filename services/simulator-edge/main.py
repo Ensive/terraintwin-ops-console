@@ -1,6 +1,7 @@
 """Entrypoint for independently interruptible Riverside inspection edge."""
 
 import argparse
+from datetime import datetime, timezone
 import json
 import logging
 import os
@@ -92,6 +93,18 @@ NETWORK_ERRORS = (OSError, http.client.HTTPException, ValueError, KeyError)
 def control_run(spool, request, state, known):
     run = state["run"]
     rid = run["id"]
+    expiry = run["config"].get("guest_expires_at")
+    if (
+        known is None
+        and expiry
+        and datetime.fromisoformat(expiry) <= datetime.now(timezone.utc)
+    ):
+        # A disconnected executor keeps its outbox until the API confirms the workspace is gone.
+        retained = request(f"/edge/{rid}/retention")
+        if retained.get("retained") is False:
+            discarded = spool.retire(rid)
+            log_event("expired_guest_recording_removed", run_id=rid, **discarded)
+            return
     trigger = schedule_link(state)
     if trigger:
         phase, link_down = trigger

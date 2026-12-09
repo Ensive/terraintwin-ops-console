@@ -1,0 +1,32 @@
+# DigitalOcean production
+
+The production hostname is `terrain.ensive.dev`. A single persistent x86-64 Ubuntu Droplet runs Caddy, the compiled web application, FastAPI, PostgreSQL/PostGIS, SeaweedFS, the media worker and the simulator. The browser uses its own HTTPS origin for HTTP, downloads and WebSockets. Vercel hosts a separate recorded preview for pull requests. The ROS and Gazebo profiles stay off the public instance.
+
+The local HTTPS rehearsal of revision `b4ab8fc` migrated a fresh database to 0005 and passed both browser journeys in 14.7 seconds. Ten Docker samples across the seven running service containers ranged from 261 to 376 MiB during the journey. These measurements exclude the OS and Docker daemon and cover a single operator. A 1 GiB Basic Droplet with off-host image builds is the initial sizing recommendation. Check memory, free disk and response times again on the actual VM. [Public operating limits](../services/api/PUBLIC.md)
+
+## Provision and deploy
+
+1. Use a Basic Regular x86-64 Droplet. Select the approved monthly price and region. Ubuntu with Docker Engine and Compose v2.24.4 or newer is required for the `!reset` port override. The inexpensive instance serves prebuilt images. Local verification, image builds and browser benchmarks run elsewhere.
+2. Select Ubuntu 24.04 x64 and attach your SSH public key at creation. Use the supplied cloud-init as user data. It installs Docker and Compose, copies the provisioned public key to the `terrain` deployment user, bounds Docker logs and enables 1 GiB swap on small instances. Wait for `cloud-init status --wait` before deployment. Restrict SSH to the deployment operator. Allow inbound TCP 80 and 443. Only Caddy publishes ports. Public routes exclude the private edge API. [Cloud-init](../deploy/droplet-cloud-init.yaml)
+3. Keep the existing Vercel nameservers for `ensive.dev`. Set the **terrain** A record to the Droplet’s public IPv4. Remove conflicting records for this hostname only after verifying ownership and destination. Caddy uses this DNS name and the open HTTP/HTTPS ports to obtain and renew its certificate. No Vercel project alias is needed.
+4. From a clean checkout of the intended release on a machine with Docker Buildx and SSH access, run:
+
+   ```bash
+   bash scripts/deploy-vm.sh deploy-user@droplet
+   ```
+
+   The command builds Linux/amd64 release images on the deployment workstation, loads them on the Droplet, runs the database migration and seed, and waits for Compose startup. The remote release path is `~/.local/share/terraintwin/releases/<commit>`. Private settings live in the sibling `state/vm` directory. First startup creates independent database, S3, signing and source credentials. Subsequent releases reuse the files. Back them up alongside the volumes.
+
+5. From outside the Droplet check `https://terrain.ensive.dev/api/ready`. Run the following from the checked-out project with Chrome and the pinned UI dependencies installed:
+
+   ```bash
+   DEMO_URL=https://terrain.ensive.dev npm --prefix apps/operator-ui run e2e -- tests/journey.spec.ts
+   ```
+
+   This creates test data in an anonymous visitor workspace and exercises route editing, commands, observed telemetry, media upload, replay and export. Check the browser’s certificate, the real WebSocket connection and a second independent browser session. A successful DNS lookup alone cannot verify the application.
+
+## Operate
+
+From the deployed release directory, inspect containers with `docker compose -p terraintwin-vm ps -a`. Inspect logs with `docker compose -p terraintwin-vm logs --tail 100 api worker edge` and `docker logs terraintwin-vm-gateway-1`. Watch free disk, container memory, edge liveness and worker progress, especially on the lowest priced instances.
+
+Ordinary restarts preserve the three application volumes and Caddy's certificate data. Before upgrading, take a coherent backup during a write pause, including the database, object store, edge queue and private settings. A restore needs the matching release and credentials. Use the previous release images only with a compatible database schema. Never run the local demo reset command against the production project. [VM launcher](../scripts/vm-demo.py) · [Compose overlay](../deploy/vm.compose.yaml) · [Preview deployment](vercel-pr-previews.md)
