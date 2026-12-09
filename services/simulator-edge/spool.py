@@ -143,6 +143,35 @@ class Spool:
             OR EXISTS (SELECT 1 FROM loss l WHERE l.run_id=runs.id)""")
         ]
 
+    def retire(self, rid):
+        """Forget an expired visitor recording only after authoritative retention confirmation."""
+
+        def remove():
+            row = self.db.execute(
+                "SELECT checkpoint FROM runs WHERE id=?", (rid,)
+            ).fetchone()
+            state = json.loads(row[0])
+            expiry = state["run"]["config"].get("guest_expires_at")
+            if not expiry or datetime.fromisoformat(expiry) > datetime.now(
+                timezone.utc
+            ):
+                raise ValueError("Only expired visitor recordings can be retired")
+            summary = {
+                "unacknowledged_events": self.count(rid),
+                "pending_receipt": state.get("receipt"),
+                "pending_loss": self.db.execute(
+                    "SELECT n FROM loss WHERE run_id=?", (rid,)
+                ).fetchone(),
+            }
+            if summary["pending_loss"]:
+                summary["pending_loss"] = summary["pending_loss"][0]
+            for table in ("queue", "inflight", "loss"):
+                self.db.execute(f"DELETE FROM {table} WHERE run_id=?", (rid,))
+            self.db.execute("DELETE FROM runs WHERE id=?", (rid,))
+            return summary
+
+        return self.atomic(remove)
+
     def prune(self):
         """Retain the last 16 terminal checkpoints for local diagnostics."""
         self.atomic(
@@ -162,6 +191,9 @@ class Spool:
     def tick(self, rid, site):
         def generate(state):
             run = state["run"]
+            expiry = run["config"].get("guest_expires_at")
+            if expiry and datetime.fromisoformat(expiry) <= datetime.now(timezone.utc):
+                return []
             if rid not in self.tracks:
                 self.tracks[rid] = Track(run["config"]["route"], site.origin)
             return step(state, site, self.tracks[rid])
@@ -299,6 +331,8 @@ class Spool:
                 row = self.db.execute(
                     "SELECT checkpoint FROM runs WHERE id=?", (rid,)
                 ).fetchone()
+                if row is None:
+                    return []
                 scenario = json.loads(row[0])["run"]["config"]["scenario"]
                 capacity = min(40, self.limit) if scenario == "overflow" else self.limit
                 rows = self.db.execute(
@@ -328,6 +362,8 @@ class Spool:
             row = self.db.execute(
                 "SELECT checkpoint FROM runs WHERE id=?", (rid,)
             ).fetchone()
+            if row is None:
+                return
             state = json.loads(row[0])
             state["committed"] += deleted
             state["duplicates"] += duplicates

@@ -33,3 +33,38 @@ def test_malformed_envelopes_fail(event):
     )
     with pytest.raises(ValidationError):
         event_adapter.validate_python({**data, **event})
+
+
+def test_public_settings_fail_closed_and_admission_is_bounded(monkeypatch):
+    from app import security, guests
+
+    monkeypatch.setattr(security, "MODE", "public")
+    monkeypatch.setattr(security, "PUBLIC", True)
+    monkeypatch.setattr(security, "TOKEN", "a" * 40)
+    monkeypatch.setattr(security, "SECRET", "b" * 40)
+    for origins in (
+        {"http://demo.example"},
+        {"https://demo.example", "https://other.example"},
+        {"https://*.example"},
+        {"https://demo.example/path"},
+    ):
+        monkeypatch.setattr(security, "ORIGINS", origins)
+        with pytest.raises(RuntimeError):
+            security.validate_settings()
+    monkeypatch.setattr(security, "ORIGINS", {"https://demo.example"})
+    security.validate_settings()
+    monkeypatch.setattr(security, "SECRET", "local-demo-session-key-change-on-deployment")
+    with pytest.raises(RuntimeError):
+        security.validate_settings()
+    monkeypatch.setattr(guests, "MAX_HTTP_IN_FLIGHT", 1)
+    monkeypatch.setattr(guests, "_tokens", 5)
+    assert guests.start_request()
+    assert not guests.start_request()
+    guests.finish_request()
+    assert guests.start_request()
+    guests.finish_request()
+    assert guests.open_stream("visitor") and guests.open_stream("visitor")
+    assert not guests.open_stream("visitor")
+    guests.close_stream("visitor")
+    guests.close_stream("visitor")
+    assert "visitor" not in guests._streams

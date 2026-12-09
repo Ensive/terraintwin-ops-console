@@ -315,3 +315,57 @@ def test_real_sqlite_page_limit_preserves_last_committed_tick(tmp_path, site):
         pytest.fail("Bounded SQLite database did not reach its page limit")
     assert spool.runs()[0] == before and spool.count(rid) == queued
     spool.close()
+
+
+def test_guest_expiry_keeps_outbox_until_confirmed_retirement(
+    site, tmp_path, monkeypatch
+):
+    from main import control_run
+    import main
+
+    retirements = []
+    monkeypatch.setattr(
+        main, "log_event", lambda event, **fields: retirements.append((event, fields))
+    )
+
+    spool = Spool(tmp_path / "edge.sqlite")
+    run = config(site)
+    run["config"]["guest_expires_at"] = "2099-01-01T00:00:00+00:00"
+    spool.discover(run)
+    spool.tick(run["id"], site)
+    count = spool.count(run["id"])
+    receipt = spool.apply_offer(
+        {
+            **run,
+            "state": "holding",
+            "control_version": 2,
+            "delivery_command_id": "unconfirmed-hold",
+            "delivery_expires_at": "2099-01-01T00:00:00+00:00",
+        }
+    )
+    run["scenario_flags"]["link_down"] = True
+    spool.discover(run)
+    with pytest.raises(ValueError):
+        spool.retire(run["id"])
+    spool.db.execute(
+        """UPDATE runs SET checkpoint=json_set(checkpoint,'$.run.config.guest_expires_at',?)
+        WHERE id=?""",
+        ("2001-01-01T00:00:00+00:00", run["id"]),
+    )
+    control_run(spool, lambda path: {"retained": True}, spool.runs()[0], None)
+    assert spool.count(run["id"]) == count
+    control_run(spool, lambda path: {"retained": False}, spool.runs()[0], None)
+    assert not spool.runs() and not spool.batch(run["id"])
+    event, fields = retirements[-1]
+    assert event == "expired_guest_recording_removed"
+    assert (
+        fields["pending_receipt"] == receipt
+        and fields["unacknowledged_events"] == count
+    )
+    # A late upload acknowledgement racing deletion is harmless.
+    spool.ack(run["id"], [], [], 0)
+    run["config"]["guest_expires_at"] = "2001-01-01T00:00:00+00:00"
+    spool.discover(run)
+    spool.tick(run["id"], site)
+    assert spool.count(run["id"]) == 0 and spool.runs()[0]["time"] == 0
+    spool.close()

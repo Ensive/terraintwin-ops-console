@@ -6,6 +6,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from .db import engine, query, rows, SITE_DIR, log, correlation
 from .commands import expire_undelivered
+from . import guests, security
 from .media import BUCKET, MAX_BYTES, storage
 
 
@@ -78,12 +79,20 @@ def process_job():
 
 if __name__ == "__main__":
     next_expiry_check = 0.0
+    next_guest_cleanup = 0.0
     while True:
         try:
             if time.monotonic() >= next_expiry_check:
                 with engine.begin() as db:
                     expire_undelivered(db)
                 next_expiry_check = time.monotonic() + 1
+            if security.PUBLIC and time.monotonic() >= next_guest_cleanup:
+                next_guest_cleanup = time.monotonic() + 10
+                try:
+                    with engine.begin() as db:
+                        guests.retire_expired(db)
+                except (BotoCoreError, ClientError) as error:
+                    log("guest.retirement_retry", error=type(error).__name__)
             if not process_job():
                 time.sleep(0.5)
         except OperationalError as error:

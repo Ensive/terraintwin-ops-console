@@ -48,8 +48,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-build", action="store_true", help="use preloaded release images")
     args = parser.parse_args()
+    project = os.environ.get("VM_COMPOSE_PROJECT", "terraintwin-vm")
     if not CONFIG.exists() and subprocess.check_output(
-        ["docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project=terraintwin-vm"],
+        ["docker", "volume", "ls", "-q", "--filter", f"label=com.docker.compose.project={project}"],
         text=True,
     ).strip():
         raise SystemExit("VM volumes already exist. Restore their matching .local/vm configuration.")
@@ -59,7 +60,7 @@ def main():
     config = dict(line.split("=", 1) for line in (CONFIG / "settings.env").read_text().splitlines())
     env = {**os.environ, **config}
     compose = [
-        "docker", "compose", "-p", "terraintwin-vm",
+        "docker", "compose", "-p", project,
         "--env-file", str(CONFIG / "settings.env"),
         "-f", "compose.yaml", "-f", "deploy/vm.compose.yaml",
     ]

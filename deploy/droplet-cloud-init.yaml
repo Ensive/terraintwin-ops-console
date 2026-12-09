@@ -1,0 +1,22 @@
+#cloud-config
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - python3
+ssh_pwauth: false
+write_files:
+  - path: /etc/docker/daemon.json
+    permissions: '0644'
+    content: |
+      {"log-driver":"local","log-opts":{"max-size":"10m","max-file":"3"}}
+runcmd:
+  - [systemctl, enable, --now, docker]
+  - [useradd, --create-home, --shell, /bin/bash, --groups, docker, terrain]
+  - [install, -d, -m, '0700', -o, terrain, -g, terrain, /home/terrain/.ssh]
+  - [install, -m, '0600', -o, terrain, -g, terrain, /root/.ssh/authorized_keys, /home/terrain/.ssh/authorized_keys]
+  - |
+    if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 1500000 ] && [ ! -e /swapfile ]; then
+      fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile &&
+        echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    fi

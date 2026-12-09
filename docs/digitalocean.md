@@ -5,7 +5,7 @@ The production hostname is `terrain.ensive.dev`. A single persistent x86-64 Ubun
 ## Provision and deploy
 
 1. Use a Basic Regular x86-64 Droplet. Select the approved monthly price and region. Ubuntu with Docker Engine and Compose v2.24.4 or newer is required for the `!reset` port override. The inexpensive instance serves prebuilt images. Local verification, image builds and browser benchmarks run elsewhere.
-2. Provide an SSH deployment user with access to Docker and Python 3. Restrict SSH to the deployment operator. Allow inbound TCP 80 and 443. Only the Caddy service publishes ports. Its public routes exclude edge ingestion and control endpoints used on the private Docker network.
+2. Select Ubuntu 24.04 x64 and attach your SSH public key at creation. Use the supplied cloud-init as user data. It installs Docker and Compose, copies the provisioned public key to the `terrain` deployment user, bounds Docker logs and enables 1 GiB swap on small instances. Wait for `cloud-init status --wait` before deployment. Restrict SSH to the deployment operator. Allow inbound TCP 80 and 443. Only Caddy publishes ports. Public routes exclude the private edge API. [Cloud-init](../deploy/droplet-cloud-init.yaml)
 3. Keep the existing Vercel nameservers for `ensive.dev`. Set the **terrain** A record to the Droplet’s public IPv4. Remove conflicting records for this hostname only after verifying ownership and destination. Caddy uses this DNS name and the open HTTP/HTTPS ports to obtain and renew its certificate. No Vercel project alias is needed.
 4. From a clean checkout of the intended release on a machine with Docker Buildx and SSH access, run:
 

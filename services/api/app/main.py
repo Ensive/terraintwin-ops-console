@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
 import time
 from collections import Counter, deque
 from threading import Lock
@@ -19,7 +20,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
-from . import commands, contracts, events, media, plans, security
+from . import commands, contracts, events, guests, media, plans, security
 from .db import engine, query, one, rows, uid, log, correlation, audit, encode
 from .security import read, operate, edge
 from .telemetry import sink, tracer, span
@@ -35,11 +36,21 @@ async def instrument(request: Request, call_next):
     cid = uid()
     token = correlation.set(cid)
     start = time.monotonic()
+    admitted = False
     try:
-        if (
-            request.method not in ("GET", "HEAD", "OPTIONS")
-            and request.headers.get("origin")
-            and request.headers["origin"] not in security.ORIGINS
+        if security.PUBLIC and not request.url.path.startswith("/api/edge/"):
+            admitted = guests.start_request()
+            if not admitted:
+                return JSONResponse(
+                    {"detail": "Public demo request capacity reached"},
+                    status_code=429,
+                    headers={"Retry-After": "1"},
+                )
+        origin = request.headers.get("origin")
+        write = request.method not in ("GET", "HEAD", "OPTIONS")
+        browser_write = write and not request.url.path.startswith("/api/edge/")
+        if (origin and (write or security.PUBLIC) and origin not in security.ORIGINS) or (
+            security.PUBLIC and browser_write and origin not in security.ORIGINS
         ):
             response = JSONResponse({"detail": "Untrusted request origin"}, status_code=403)
         elif int(request.headers.get("content-length", "0")) > media.MAX_BYTES + 65536:
@@ -60,10 +71,14 @@ async def instrument(request: Request, call_next):
             durations.append(elapsed)
             counts[str(response.status_code)] += 1
         response.headers["X-Correlation-ID"] = cid
+        if security.PUBLIC:
+            response.headers["Cache-Control"] = "private, no-store"
         if request.method not in ("GET", "HEAD") or response.status_code >= 400:
             log("http", route=route, status=response.status_code, duration_ms=elapsed)
         return response
     finally:
+        if admitted:
+            guests.finish_request()
         correlation.reset(token)
 
 
@@ -76,14 +91,14 @@ def health():
 def ready():
     try:
         with engine.connect() as db:
-            if query(db, "SELECT version_num FROM alembic_version").scalar() != "0004":
+            if query(db, "SELECT version_num FROM alembic_version").scalar() != "0005":
                 raise ValueError("schema")
             one(db, "SELECT PostGIS_Version() v FROM mission WHERE id='riverside-bridge'")
         media.storage().head_bucket(Bucket=media.BUCKET)
     except Exception as error:
         log("readiness.failed", cause=type(error).__name__)
         raise HTTPException(503, "Waiting for schema, seed, or object storage") from error
-    return {"ok": True, "schema": "0004"}
+    return {"ok": True, "schema": "0005"}
 
 
 @app.post("/api/session")
@@ -93,23 +108,44 @@ def login(req: contracts.Login, response: Response, request: Request):
         previous = security.session(request.cookies.get("terrain_session")).session_id
     except HTTPException:
         pass
-    sid = uid()
     with engine.begin() as db:
-        query(db, "DELETE FROM browser_session WHERE expires_at<now() OR id=:previous", previous=previous)
-        query(db, "INSERT INTO browser_session(id) VALUES(:sid)", sid=sid)
+        if security.PUBLIC:
+            if req.role != "operator":
+                raise HTTPException(403, "Public visitors operate their own private simulator workspace")
+            if (
+                previous
+                and query(
+                    db,
+                    """SELECT 1 FROM browser_session s JOIN guest_quota q ON q.session_id=s.id
+                    WHERE s.id=:sid AND s.expires_at>now()""",
+                    sid=previous,
+                ).scalar()
+            ):
+                return dict(role="operator", workspace="guest-" + previous, deployment="public")
+            sid, workspace = guests.provision(db)
+        else:
+            sid, workspace = uid(), "riverside"
+            query(
+                db,
+                """DELETE FROM browser_session s WHERE (s.expires_at<now() OR s.id=:previous)
+                AND NOT EXISTS (SELECT 1 FROM guest_quota q WHERE q.session_id=s.id)""",
+                previous=previous,
+            )
+            query(db, "INSERT INTO browser_session(id) VALUES(:sid)", sid=sid)
     response.set_cookie(
         "terrain_session",
-        security.signer.dumps([req.role, "riverside", sid]),
+        security.signer.dumps([req.role, workspace, sid]),
         httponly=True,
+        secure=security.PUBLIC,
         samesite="strict",
-        max_age=28800,
+        max_age=60 * guests.SESSION_MINUTES if security.PUBLIC else 28800,
     )
-    return dict(role=req.role, workspace="riverside")
+    return dict(role=req.role, workspace=workspace, deployment=security.MODE)
 
 
 @app.get("/api/session")
 def who(identity=Depends(read)):
-    return {"role": identity.role, "workspace": identity.workspace}
+    return {"role": identity.role, "workspace": identity.workspace, "deployment": security.MODE}
 
 
 @app.post("/api/session/mode")
@@ -164,7 +200,23 @@ def start_run(mid: str, req: contracts.NewRun = contracts.NewRun(), identity=Dep
             raise HTTPException(
                 409, "This workspace has 32 active runs; finish or abort a run before creating another"
             )
-        run = events.new_run(db, plans.mission(db, identity.workspace, mid), source=req.source_mode)
+        config = plans.mission(db, identity.workspace, mid)
+        if security.PUBLIC:
+            if req.source_mode != "deterministic":
+                raise HTTPException(403, "Public visitors can start deterministic simulations only")
+            total = query(
+                db,
+                """SELECT count(*) FROM run r JOIN mission m ON m.id=r.mission_id
+                WHERE m.workspace=:ws""",
+                ws=identity.workspace,
+            ).scalar()
+            if active >= 2 or total >= guests.MAX_RUNS:
+                raise HTTPException(429, "Private workspace allows two active runs and four runs in total")
+            expires = query(
+                db, "SELECT expires_at FROM browser_session WHERE id=:sid", sid=identity.session_id
+            ).scalar_one()
+            config["guest_expires_at"] = expires.isoformat()
+        run = events.new_run(db, config, source=req.source_mode)
         audit(db, identity.role, run["id"], "run.create", "ready")
         if req.source_mode != "deterministic":
             commands.transition(db, run, "running", f"{req.source_mode} recording opened")
@@ -213,20 +265,24 @@ def history(rid: str, identity=Depends(read)):
 
 @app.post("/api/runs/{rid}/commands")
 def command(rid: str, req: contracts.CommandRequest, identity=Depends(operate)):
-    with engine.begin() as db:
+    with security.mutation(identity) as db:
         return commands.submit(db, events.get_run(db, rid, identity.workspace, True), identity, req)
 
 
 @app.post("/api/runs/{rid}/scenario")
 def scenario(rid: str, req: contracts.Flags, identity=Depends(operate)):
-    with engine.begin() as db:
+    with security.mutation(identity) as db:
         return set_scenario(db, rid, req, identity)
 
 
 @app.post("/api/edge/{rid}/scenario", dependencies=[Depends(edge)])
 def scheduled_scenario(rid: str, req: contracts.Flags):
     with engine.begin() as db:
-        return set_scenario(db, rid, req, security.Identity("scenario-scheduler", "riverside"))
+        run = source_run(db, rid)
+        workspace = query(
+            db, "SELECT workspace FROM mission WHERE id=:mid", mid=run["mission_id"]
+        ).scalar_one()
+        return set_scenario(db, rid, req, security.Identity("scenario-scheduler", workspace))
 
 
 def set_scenario(db, rid, req, identity):
@@ -254,23 +310,49 @@ def set_scenario(db, rid, req, identity):
 def edge_runs(
     source_mode: contracts.SourceMode = "deterministic", credential=Depends(security.source_identity)
 ):
-    if source_mode != credential:
+    if source_mode != credential or (security.PUBLIC and source_mode != "deterministic"):
         raise HTTPException(403, "Credential does not match the requested telemetry source")
     with engine.begin() as db:
         return rows(
             db,
             """SELECT r.*,EXISTS(SELECT 1 FROM command c WHERE c.run_id=r.id AND c.status='accepted') pending_control
-                FROM run r JOIN mission m ON m.id=r.mission_id WHERE m.workspace='riverside'
+                FROM run r JOIN mission m ON m.id=r.mission_id WHERE
+                ((:public_mode AND r.config ? 'guest_expires_at') OR (NOT :public_mode AND m.workspace='riverside'))
                 AND COALESCE(r.config->>'source_mode','deterministic')=:mode
                 AND r.state NOT IN ('completed','aborted') ORDER BY r.created_at""",
             mode=source_mode,
+            public_mode=security.PUBLIC,
         )
+
+
+def source_run(db, rid):
+    run = events.get_run(db, rid, None if security.PUBLIC else "riverside", lock=True)
+    if security.PUBLIC and "guest_expires_at" not in run["config"]:
+        raise HTTPException(404, "Visitor recording unavailable")
+    return run
+
+
+@app.get("/api/edge/{rid}/retention", dependencies=[Depends(edge)])
+def retention(rid: str):
+    if not security.PUBLIC:
+        raise HTTPException(404, "Public retention is disabled")
+    with engine.begin() as db:
+        return {
+            "retained": bool(
+                query(
+                    db,
+                    """SELECT 1 FROM run WHERE id=:rid
+                        AND config ? 'guest_expires_at'""",
+                    rid=rid,
+                ).scalar()
+            )
+        }
 
 
 @app.post("/api/edge/{rid}/control", dependencies=[Depends(edge)])
 def control(rid: str, req: contracts.ControlPoll = contracts.ControlPoll()):
     with span("simulator.control", rid), engine.begin() as db:
-        run = events.get_run(db, rid, "riverside", lock=True)
+        run = source_run(db, rid)
         events.simulator_only(run)
         if run["scenario_flags"]["link_down"]:
             raise HTTPException(503, "Edge command channel unavailable")
@@ -280,7 +362,7 @@ def control(rid: str, req: contracts.ControlPoll = contracts.ControlPoll()):
 @app.post("/api/edge/{rid}/ack", dependencies=[Depends(edge)])
 def acknowledge(rid: str, receipt: contracts.Receipt):
     with span("simulator.receipt", rid), engine.begin() as db:
-        run = events.get_run(db, rid, "riverside", lock=True)
+        run = source_run(db, rid)
         events.simulator_only(run)
         if run["scenario_flags"]["link_down"]:
             raise HTTPException(503, "Edge command channel unavailable")
@@ -290,7 +372,7 @@ def acknowledge(rid: str, receipt: contracts.Receipt):
 @app.post("/api/edge/{rid}/complete", dependencies=[Depends(edge)])
 def complete(rid: str, req: contracts.Version):
     with engine.begin() as db:
-        run = events.get_run(db, rid, "riverside", lock=True)
+        run = source_run(db, rid)
         events.simulator_only(run)
         if run["state"] == "completed":
             return run
@@ -312,7 +394,12 @@ def complete(rid: str, req: contracts.Version):
 @app.post("/api/edge/{rid}/events")
 def ingest(rid: str, req: contracts.Batch, credential=Depends(security.source_identity)):
     with span("ingest.commit", rid, batch_size=len(req.events)), engine.begin() as db:
-        run = events.get_run(db, rid, "riverside", lock=True)
+        run = source_run(db, rid)
+        expiry = run["config"].get("guest_expires_at")
+        if security.PUBLIC and datetime.now(timezone.utc) >= datetime.fromisoformat(expiry) + timedelta(
+            minutes=2
+        ):
+            raise HTTPException(410, "Visitor recording retention window ended")
         if credential != events.source_mode(run):
             raise HTTPException(403, "Credential does not match the frozen capture mode")
         if run["scenario_flags"]["link_down"]:
@@ -385,12 +472,18 @@ def live_page(rid, identity, after):
 
 @app.websocket("/api/runs/{rid}/stream")
 async def stream(socket: WebSocket, rid: str, after: int = 0):
+    reserved = None
     try:
         if socket.headers.get("origin") not in security.ORIGINS or after < 0:
             await socket.close(code=1008)
             return
         cookie = socket.cookies.get("terrain_session")
         ident = security.session(cookie)
+        if security.PUBLIC:
+            if not guests.open_stream(ident.session_id):
+                await socket.close(code=1013)
+                return
+            reserved = ident.session_id
         frame = await run_in_threadpool(live_page, rid, ident, after)
         await socket.accept()
         log("stream.open", run_id=rid, after=after)
@@ -410,6 +503,9 @@ async def stream(socket: WebSocket, rid: str, after: int = 0):
         await socket.close(code=1008)
     except (TimeoutError, WebSocketDisconnect, ClientDisconnect, OSError):
         return
+    finally:
+        if reserved:
+            guests.close_stream(reserved)
 
 
 @app.get("/api/runs/{rid}/findings")
