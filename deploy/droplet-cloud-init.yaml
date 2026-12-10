@@ -1,17 +1,27 @@
 #cloud-config
+# On first boot SSH accepts the installed deployment key. The operator-specific
+# firewall is applied separately from a verified provider recovery session.
 package_update: true
 packages:
   - docker.io
   - docker-compose-v2
   - python3
+  - ufw
 ssh_pwauth: false
 write_files:
   - path: /etc/docker/daemon.json
     permissions: '0644'
     content: |
       {"log-driver":"local","log-opts":{"max-size":"10m","max-file":"3"}}
+  - path: /etc/ssh/sshd_config.d/00-terraintwin.conf
+    permissions: '0644'
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
 runcmd:
   - [systemctl, enable, --now, docker]
+  # terrain is in the docker group, which can control the daemon and is root-equivalent.
   - [useradd, --create-home, --shell, /bin/bash, --groups, docker, terrain]
   - [install, -d, -m, '0700', -o, terrain, -g, terrain, /home/terrain/.ssh]
   - [install, -m, '0600', -o, terrain, -g, terrain, /root/.ssh/authorized_keys, /home/terrain/.ssh/authorized_keys]
@@ -20,3 +30,4 @@ runcmd:
       fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile &&
         echo '/swapfile none swap sw 0 0' >> /etc/fstab
     fi
+    systemctl reload ssh || systemctl reload sshd

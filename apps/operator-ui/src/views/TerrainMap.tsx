@@ -44,7 +44,7 @@ function waypointIcon(index: number) {
   }
   return icon
 }
-const symbol = (html: string, cls: string) =>
+const symbol = (html: string | HTMLElement, cls: string) =>
   L.divIcon({ className: cls, html, iconSize: [26, 26], iconAnchor: [13, 13] })
 const findingsIcon = symbol('<b>!</b>', 'finding-icon')
 const selectedFindingIcon = symbol('<b>!</b>', 'finding-icon selected')
@@ -60,18 +60,12 @@ function AssetPin({
   selected: boolean
   onAsset: (id: string) => void
 }) {
-  const icon = useMemo(
-    () =>
-      symbol(
-        '<span style="transform:rotate(' +
-          Number(asset.heading) +
-          'deg)">' +
-          (asset.id === 'uav-01' ? aircraft : rover) +
-          '</span>',
-        'asset-icon ' + (asset.id === 'uav-01' ? 'air' : 'ground') + (selected ? ' selected' : ''),
-      ),
-    [asset.id, selected, asset.heading],
-  )
+  const icon = useMemo(() => {
+    const glyph = document.createElement('span')
+    glyph.innerHTML = asset.id === 'uav-01' ? aircraft : rover
+    glyph.style.transform = `rotate(${asset.heading}deg)`
+    return symbol(glyph, 'asset-icon ' + (asset.id === 'uav-01' ? 'air' : 'ground') + (selected ? ' selected' : ''))
+  }, [asset.id, selected, asset.heading])
   return (
     <>
       <Circle

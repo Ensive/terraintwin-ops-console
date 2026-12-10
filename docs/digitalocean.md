@@ -13,7 +13,7 @@ An external client validated HTTPS and received a healthy schema 0005. Both Play
 ## Provision and deploy
 
 1. Use a Basic Regular x86-64 Droplet. Select the approved monthly price and region. Ubuntu with Docker Engine and Compose v2.24.4 or newer is required for the `!reset` port override. The inexpensive instance serves prebuilt images. Local verification, image builds and browser benchmarks run elsewhere.
-2. Select Ubuntu 24.04 x64 and attach your SSH public key at creation. Use the supplied cloud-init as user data. It installs Docker and Compose, copies the provisioned public key to the `terrain` deployment user, bounds Docker logs and enables 1 GiB swap on small instances. Wait for `cloud-init status --wait` before deployment. Restrict SSH to the deployment operator. Allow inbound TCP 80 and 443. Only Caddy publishes ports. Public routes exclude the private edge API. [Cloud-init](../deploy/droplet-cloud-init.yaml)
+2. Select Ubuntu 24.04 x64 and attach your SSH public key at creation. Use the supplied cloud-init as user data. It installs Docker, Compose and UFW, copies the provisioned public key to the `terrain` deployment user, disables root and password SSH, bounds Docker logs and enables 1 GiB swap on small instances. Wait for `cloud-init status --wait` and verify a fresh `terrain` login. Its Docker group membership is root-equivalent. Host firewall activation is a separate maintenance operation for an administrator with a verified recovery console and operator network prefix. [Cloud-init](../deploy/droplet-cloud-init.yaml)
 3. Keep the existing Vercel nameservers for `ensive.dev`. Set the **terrain** A record to the Droplet’s public IPv4. Remove conflicting records for this hostname only after verifying ownership and destination. Caddy uses this DNS name and the open HTTP/HTTPS ports to obtain and renew its certificate. No Vercel project alias is needed.
 4. From a clean checkout of the intended release on a machine with Docker Buildx and SSH access, run:
 
@@ -23,7 +23,9 @@ An external client validated HTTPS and received a healthy schema 0005. Both Play
 
    The command builds Linux/amd64 release images on the deployment workstation, loads them on the Droplet, runs the database migration and seed, and waits for Compose startup. The remote release path is `~/.local/share/terraintwin/releases/<commit>`. Private settings live in the sibling `state/vm` directory. First startup creates independent database, S3, signing and source credentials. Subsequent releases reuse the files. Back them up alongside the volumes.
 
-5. From outside the Droplet check `https://terrain.ensive.dev/api/ready`. Run the following from the checked-out project with Chrome and the pinned UI dependencies installed:
+5. From outside the Droplet check `https://terrain.ensive.dev/api/ready`. The update from release `8121c97` advances the expected schema from `0005` to `0006`. If rollback is needed, use the new release's migration tool to return to `0005` before restarting the old images. [Migration and rollback commands](../services/api/PUBLIC.md#network-accounting-and-migration)
+
+   Run the following from the checked-out project with Chrome and the pinned UI dependencies installed:
 
    ```bash
    DEMO_URL=https://terrain.ensive.dev npm --prefix apps/operator-ui run e2e -- tests/journey.spec.ts
@@ -31,8 +33,21 @@ An external client validated HTTPS and received a healthy schema 0005. Both Play
 
    This creates test data in an anonymous visitor workspace and exercises route editing, commands, observed telemetry, media upload, replay and export. Check the browser’s certificate, the real WebSocket connection and a second independent browser session. A successful DNS lookup alone cannot verify the application.
 
+## Optional host access configuration
+
+Track the production operator CIDR, recovery-console rehearsal and new SSH login check in [issue #10](https://github.com/Ensive/terraintwin-ops-console/issues/10).
+
+The application deploy ships a copy of [lock-host.sh](../scripts/lock-host.sh) in the release. It does not execute it. The operator's access CIDR must be known, and this work requires a separate maintenance session. On a new or existing Droplet, open the **DigitalOcean Recovery Console** and verify a root login independent of SSH. DigitalOcean documents how to establish a console password on a key-only Droplet. The normal browser Droplet Console uses SSH and is unsuitable for this recovery path. [Recovery Console instructions](https://docs.digitalocean.com/products/droplets/how-to/recovery/recovery-console/)
+
+1. Establish a fresh `terrain` SSH connection from the intended IPv4 network and keep it open. On the trusted workstation obtain the full deployed Git revision and run `git show FULL_REVISION:scripts/lock-host.sh | shasum -a 256`, substituting that revision. Keep the expected digest.
+2. In the root recovery console, install UFW if the original image predates the new cloud-init (`apt-get update && apt-get install -y ufw`). Copy the shipped script into root-controlled storage with `install -m 0700 /home/terrain/.local/share/terraintwin/releases/FULL_REVISION/scripts/lock-host.sh /root/terraintwin-lock-host.sh`. Compare `sha256sum /root/terraintwin-lock-host.sh` with the workstation digest before execution.
+3. Run `bash /root/terraintwin-lock-host.sh OPERATOR_IPV4_CIDR` with the actual prefix, for example a single operator's public IPv4 address with /32. The script validates the prefix, both UFW rule files, the deployment user's key and SSH settings, saves the old policy under /var/backups, and applies a managed rule for new SSH connections. The IPv4 prefix can initiate SSH, IPv6 SSH is blocked, and existing sessions continue. UFW permits HTTP and HTTPS and retains unrelated rules and host defaults. Inspect the active packet rules with `ufw show raw`. The current Compose deployment publishes only Caddy's web ports.
+4. From the workstation, start a **new** `ssh -o ControlMaster=no -o ControlPath=none terrain@DROPLET_IP id -un` and verify the HTTPS application. Type `CONFIRM` in the recovery console only after these both succeed. An error, disconnect, declined confirmation or expiry of the 180-second prompt restores the saved policy. If the machine or script stops abruptly, run the exact `--restore` command printed before application in the recovery console. Keep that backup until subsequent access checks pass. Avoid concurrent changes to UFW during this operation.
+
 ## Operate
 
 From the deployed release directory, inspect containers with `docker compose -p terraintwin-vm ps -a`. Inspect logs with `docker compose -p terraintwin-vm logs --tail 100 api worker edge` and `docker logs terraintwin-vm-gateway-1`. Watch free disk, container memory, edge liveness and worker progress, especially on the lowest priced instances.
+
+The edge migrates the ownership of its existing SQLite database and SQLite sidecars before running as UID 10001. Its checkpoint and unacknowledged queue survive an upgrade. Inspect its local diagnostic view with `docker compose -p terraintwin-vm exec --user 10001:10001 edge python main.py debug`.
 
 Ordinary restarts preserve the three application volumes and Caddy's certificate data. Before upgrading, take a coherent backup during a write pause, including the database, object store, edge queue and private settings. A restore needs the matching release and credentials. Use the previous release images only with a compatible database schema. Never run the local demo reset command against the production project. [VM launcher](../scripts/vm-demo.py) · [Compose overlay](../deploy/vm.compose.yaml) · [Preview deployment](vercel-pr-previews.md)

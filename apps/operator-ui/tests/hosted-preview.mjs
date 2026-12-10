@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { preview } from 'vite'
 
 // Serve the already-built, backend-free artifact. Disable the usual local Vite proxy.
 const remote = process.env.PREVIEW_SMOKE_URL
+const proxyConfig = readFileSync(new URL('../../../deploy/Caddyfile', import.meta.url), 'utf8')
+const [, contentPolicy] = proxyConfig.match(/^\s*Content-Security-Policy "([^"]+)"$/m)
 const server = remote ? null : await preview({
   configFile: false,
   root: fileURLToPath(new URL('../', import.meta.url)),
-  preview: { host: '127.0.0.1', port: 0 },
+  preview: { host: '127.0.0.1', port: 0, headers: { 'Content-Security-Policy': contentPolicy } },
 })
 const origin = remote ? new URL(remote).origin : 'http://127.0.0.1:' + server.httpServer.address().port
 const unexpected = []
@@ -36,6 +39,14 @@ try {
   const time = page.getByRole('slider', { name: 'Replay time' })
   await expect(time).toHaveValue('2550')
   await expect(page.locator('.asset-icon')).toHaveCount(2)
+  // Both vehicles have a recorded 75.6° heading at this checkpoint.
+  for (const marker of await page.locator('.asset-icon span').all()) {
+    const heading = await marker.evaluate((element) => {
+      const rotation = new DOMMatrixReadOnly(getComputedStyle(element).transform)
+      return Math.atan2(rotation.b, rotation.a) * 180 / Math.PI
+    })
+    assert(Math.abs(heading - 75.6) < 0.1, 'Expected recorded heading under CSP; got ' + heading)
+  }
   await page.getByRole('button', { name: 'Split', exact: true }).click()
   await expect(page.locator('.terrain-views canvas').last()).toBeVisible()
   const debris = page.locator('.finding-list button').filter({ hasText: 'Debris' })

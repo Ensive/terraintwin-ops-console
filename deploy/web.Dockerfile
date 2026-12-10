@@ -6,5 +6,6 @@ COPY apps/operator-ui/ ./
 COPY services/api/contracts/ /work/services/api/contracts/
 RUN npm run build
 FROM nginx:1.28.0-alpine
-COPY deploy/default.conf /etc/nginx/conf.d/default.conf
+ENV TERRAIN_WEB_MODE=local NGINX_ENVSUBST_FILTER="^TERRAIN_WEB_MODE$"
+COPY deploy/default.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /work/apps/operator-ui/dist /usr/share/nginx/html
