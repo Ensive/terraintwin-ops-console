@@ -1,13 +1,6 @@
-import Ajv2020 from 'ajv/dist/2020'
-import schema from '../../../../services/api/contracts/event.json'
+import check from 'virtual:event-check'
 import type { Recorded } from './model'
-const ajv = new Ajv2020({
-  strict: false,
-  formats: {
-    'date-time': (s: string) => /^\d{4}-\d\d-\d\dT/.test(s) && Number.isFinite(Date.parse(s)),
-  },
-})
-const check = ajv.compile(schema)
+
 export function canonical(value: unknown, run: string): value is Recorded {
   if (!check(value)) return false
   const e = value as unknown as Recorded

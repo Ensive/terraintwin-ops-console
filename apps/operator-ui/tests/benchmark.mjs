@@ -1,8 +1,10 @@
 import { chromium } from '@playwright/test'
 import { build } from 'esbuild'
+import { eventValidatorAlias } from '../build/event-validator.mjs'
 import { writeFile, mkdir } from 'node:fs/promises'
 import os from 'node:os'
 const { outputFiles } = await build({
+  alias: eventValidatorAlias(),
   entryPoints: ['tests/processing.ts'],
   bundle: true,
   format: 'iife',
