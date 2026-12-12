@@ -7,6 +7,26 @@ for (const pack of [
   test(pack.name + ' · two seed runs, decisions and fixed-revision replay', async ({ page, baseURL }) => {
     test.setTimeout(150000)
     const origin = new URL(baseURL!).origin
+    // Keep requests in the signed-in, same-origin browser, including on the
+    // loopback TLS profile where Node may not resolve the localhost subdomain.
+    const readJSON = async (path: string, data?: object) =>
+      page.evaluate(
+        async ({ path, data }) => {
+          const response = await fetch(
+            path,
+            data
+              ? {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(data),
+                }
+              : {},
+          )
+          if (!response.ok) throw new Error(path + ' returned ' + response.status)
+          return response.json()
+        },
+        { path, data },
+      )
     const external: string[] = []
     page.on('request', (req) => {
       const url = new URL(req.url())
@@ -56,7 +76,7 @@ for (const pack of [
       await expect(button('New run')).toBeVisible({ timeout: 15000 })
       const rid = new URL(page.url()).searchParams.get('run')
       expect(rid).toBeTruthy()
-      const report = async () => await (await page.request.get('/api/runs/' + rid + '/export')).json()
+      const report = () => readJSON('/api/runs/' + rid + '/export')
       await expect
         .poll(
           async () =>
@@ -102,12 +122,12 @@ for (const pack of [
         const bookmark = page.url()
         await button('Return to live').click()
         await expect(button('New run')).toBeEnabled()
-        const other = await page.request.post('/api/missions', {
-          data: { name: 'Updated exercise', site_id: 'trail', terrain_version: 'trail-v2' },
-          headers: { Origin: origin },
+        const other = await readJSON('/api/missions', {
+          name: 'Updated exercise',
+          site_id: 'trail',
+          terrain_version: 'trail-v2',
         })
-        await expect(other).toBeOK()
-        await page.goto('/missions/' + (await other.json()).id)
+        await page.goto('/missions/' + other.id)
         await expect(
           page.locator('img.leaflet-image-layer[src$="/trail/trail-v2/terrain.jpg"]'),
         ).toBeVisible()

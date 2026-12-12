@@ -235,6 +235,13 @@ def test_storage_job_review_and_scope_boundaries(run):
     assert c.post(url, files={"file": fixture}, headers=headers).json()["id"] == record.json()["id"]
     assert c.post(url, files={"file": ("x.png", b"garbage", "image/png")}, headers=headers).status_code == 415
     assert process_job()
+    # Each media row is the durable worker job. A lost acknowledgement and
+    # retry must leave one attachment with exactly one processing attempt.
+    with engine.begin() as db:
+        jobs = query(
+            db, "SELECT id, attempts, status FROM media WHERE finding_id=:fid AND fixture IS NULL", fid=finding["id"]
+        ).all()
+        assert jobs == [(record.json()["id"], 1, "ready")]
     assert c.get(record.json()["url"]).content == fixture[1]
     bad = c.post(
         url,

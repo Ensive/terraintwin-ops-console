@@ -42,4 +42,4 @@ node apps/operator-ui/tests/team.mjs
 python3 scripts/health-drill.py
 "${team[@]}" stop
 VM_COMPOSE_PROJECT=terrain-guest-delivery VM_IMAGE_TAG=delivery VM_BIND_IP=127.0.0.1 VM_HOSTNAME=terrain.localhost VM_HTTP_PORT=4197 VM_HTTPS_PORT=4497 VM_PUBLIC_ORIGIN=https://terrain.localhost:4497 python3 scripts/vm-demo.py
-DEMO_URL=https://terrain.localhost:4497 npm --prefix "$root/apps/operator-ui" run e2e -- journey.spec.ts
+DEMO_URL=https://terrain.localhost:4497 npm --prefix "$root/apps/operator-ui" run e2e -- journey.spec.ts site-packs.spec.ts
