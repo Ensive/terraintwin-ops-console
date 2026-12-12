@@ -4,7 +4,7 @@ PROFILES = $(COMPOSE) -f integrations/compose.yaml
 UI = npm --prefix apps/operator-ui
 .PHONY: demo demo-reset down verify benchmark storybook ros-demo gazebo-demo ros-finish gazebo-finish
 demo:
-	$(COMPOSE) up --build -d
+	$(COMPOSE) up --build --wait --wait-timeout 240
 	python3 scripts/ready.py "$$($(COMPOSE) port web 80)"
 demo-reset:
 	$(PROFILES) --profile ros --profile gazebo down -v

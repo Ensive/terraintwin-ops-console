@@ -8,6 +8,10 @@ Use Docker Compose v2 with a running engine and x86-64 image emulation on arm64.
 
 Browser replay caches are per origin. Clear site data to remove local history. `make verify` uses a separate Compose project and disposable volumes on port 4181 and requires the pinned Node version, npm, installed Google Chrome and python3. `make benchmark` runs the full worker and main-thread comparison in Chrome and writes JSON under docs/evidence. Allow approximately 23 minutes. Optional middleware profiles and their additional disk requirements are covered in [robotics](robotics.md).
 
+## Team access and recovery
+
+[Team identity and workspace roles](../services/api/TEAM.md) require a dedicated, configured deployment. Follow the [independent health checks, encrypted backup, restore drills and pilot gates](recovery.md). The startup command now waits for both workers before announcing readiness.
+
 ## Failure drills
 
 - Inspect health with `docker compose ps -a` and `docker compose logs init api worker edge`. Init should exit successfully. Readiness checks database migration, PostGIS, seed and object bucket.

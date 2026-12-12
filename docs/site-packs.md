@@ -11,7 +11,7 @@ The location is [Valley Forge National Historical Park, Pennsylvania](https://ww
 
 The DEM metadata gives a project time range. As an independent acquisition check, the first 100,000 points of [overlapping lidar tile 18TVK461438](https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/PA_17County_D24/PA_17Co_5_D24/LAZ/USGS_LPC_PA_17County_D24_18TVK461438.laz) carry adjusted GPS timestamps on 2024-12-17 UTC. The point sample covers only part of the tile. The archive has no single confirmed flight day for every elevation pixel. The LAZ is supplementary and the builder requires only the two complete GeoTIFFs.
 
-The source SHA-256 values were computed over the downloaded bytes.
+The source SHA-256 values were computed over the downloaded bytes. See the [machine-readable footprints, checksums and six spot checks](evidence/site-packs.json).
 
 | Input | SHA-256 |
 | --- | --- |
@@ -55,6 +55,15 @@ Leaflet receives latitude then longitude. Three.js uses east, up and negative no
 | −75.44782571108712, 40.09455932611365 | 100, 40 | 55.18522 | 55.089134 |
 
 The culvert crossing uses a synthetic deck at 64.524 m NAVD88 over local east −12 to 12 m and north −4 to 4 m. The builder raises that grid explicitly, draws its footprint on the map and uses the resulting mesh for driving and rendering. The Riverside generator retains its analytical bridge deck. The trail exercise requires no bridge.
+
+## Deterministic edge check
+
+Running the fixed-step simulation directly with each installed route yielded these mission times. This exercises the 50 ms kinematics and fixture triggers without network delays or operator holds. Both trail versions intentionally share the same local track on different terrain crops. The two-run browser test interrupts the route after the decision.
+
+| Seed | Aerial observation | Blocked ground view | Route endpoint |
+| --- | ---: | ---: | ---: |
+| 4101, 4102 | 3.20 s | 6.00 s | 58.55 s |
+| 7101 | 2.85 s | 6.05 s | 45.90 s |
 
 ## Two-run rehearsal
 
