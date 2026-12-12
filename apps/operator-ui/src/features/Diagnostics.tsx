@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, RadioTower } from 'lucide-react'
+import { deviceLink } from './contact'
 import { api } from './api'
 import type { Run } from './models'
 import { errorText } from './models'
@@ -98,11 +99,26 @@ export function DiagnosticsView({ run, frame, writable }: { run: Run; frame: Fra
                   'HTTP timing samples': value(d.data.http_sample_count),
                 }
               : {}),
-            'Last reported queue': value(d.data?.edge_buffered),
-            'Last edge report': d.data?.edge_reported_at
+            'Queue · last known': value(d.data?.edge_buffered),
+            'Queue report captured': d.data?.edge_reported_at
               ? new Date(d.data.edge_reported_at).toLocaleTimeString()
               : 'Unknown',
-            'Asset link': d.data ? (d.data.link_down ? 'Outage' : 'Available') : 'Unknown',
+            'Device link': deviceLink(run.last_report_at),
+            'Last device contact': run.last_report_at
+              ? new Date(run.last_report_at).toLocaleTimeString()
+              : 'Unknown',
+            'Outage switch · simulator only': d.data ? (d.data.link_down ? 'On' : 'Off') : 'Unknown',
+            ...Object.fromEntries(
+              Object.values(frame.assets).map((a) => [
+                a.id.toUpperCase(),
+                a.quality.replace('_', ' ') +
+                  ' · fix age ' +
+                  (a.ageMs / 1000).toFixed(1) +
+                  ' s · ±' +
+                  a.uncertainty.toFixed(1) +
+                  ' m',
+              ]),
+            ),
           }).map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
@@ -112,11 +128,11 @@ export function DiagnosticsView({ run, frame, writable }: { run: Run; frame: Fra
         </dl>
         {d.error && <Notice>{errorText(d.error)}</Notice>}
       </Panel>
-      <Panel title="Scenario controls" kicker="Local simulator instrumentation">
+      <Panel title="Scenario controls" kicker="Simulator-only debug controls">
         <div className="panel-body">
           <p>
-            Inject a positioning fault or a complete asset-link outage. During an outage, edge diagnostics
-            retain their last reported values.
+            Reports younger than 5 seconds show an available device link. The queue stays at its last reported
+            value during outages. Browser heartbeats do not update a position fix.
           </p>
           <div className="diag-actions">
             <button

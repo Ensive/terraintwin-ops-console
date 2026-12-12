@@ -7,12 +7,14 @@ import { Notice, Status } from '../components/Status'
 export default function FindingDetail({
   finding,
   writable,
+  reviewable = writable,
   runId,
   onClose,
   onSeek,
 }: {
   finding: Finding
   writable: boolean
+  reviewable?: boolean
   runId: string
   onClose: () => void
   onSeek: () => void
@@ -34,10 +36,14 @@ export default function FindingDetail({
   })
   const upload = useMutation({
     mutationFn: async (file: File) => {
+      if (file.size > 5 * 1024 * 1024) throw new Error('Maximum upload size is 5 MiB')
+      // The server scopes this key to the finding. Re-selecting identical bytes
+      // after a dropped response, even after refresh, addresses the same row.
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))
       const body = new FormData()
       body.append('file', file)
       return api('/findings/' + finding.id + '/media', 'POST', body, {
-        'Idempotency-Key': crypto.randomUUID(),
+        'Idempotency-Key': Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join(''),
       })
     },
     onSuccess: refresh,
@@ -110,7 +116,7 @@ export default function FindingDetail({
           <MapPin size={15} />
           View location
         </button>
-        <button disabled={!writable || review.isPending} onClick={() => review.mutate()}>
+        <button disabled={!reviewable || review.isPending} onClick={() => review.mutate()}>
           <Check size={15} />
           {finding.status === 'open' ? 'Mark reviewed' : 'Reopen'}
         </button>

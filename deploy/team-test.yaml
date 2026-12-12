@@ -1,0 +1,19 @@
+# Dedicated loopback-only browser rehearsal. Apply over compose.yaml and team.compose.yaml.
+services:
+  web:
+    ports: !reset []
+    environment:
+      TERRAIN_WEB_MODE: public
+  gateway:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    depends_on:
+      web: {condition: service_healthy}
+    ports: ["127.0.0.1:4496:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+  api:
+    image: terrain-team-drill-api:local
+  init:
+    image: terrain-team-drill-api:local
+  worker:
+    image: terrain-team-drill-api:local

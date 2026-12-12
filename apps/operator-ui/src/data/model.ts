@@ -15,6 +15,30 @@ export interface Recorded {
   type: string
   payload: Record<string, unknown>
 }
+export interface Loss {
+  id: string
+  start: number
+  end: number
+  source: string
+  assetId: string | null
+  count: number
+}
+function loss(event: Recorded): Loss {
+  return {
+    id: event.event_id,
+    start: Number(event.payload.start_ms),
+    end: Number(event.payload.end_ms),
+    source: event.source_id,
+    assetId: event.asset_id,
+    count: Number(event.payload.lost_count),
+  }
+}
+export function lossLabel(gap: Loss) {
+  return [gap.source, gap.assetId, gap.start + '–' + gap.end + ' ms', gap.count + ' records lost']
+    .filter(Boolean)
+    .join(' · ')
+}
+export type Trace = [number, number | null][]
 export interface Asset {
   id: string
   position: [number, number]
@@ -28,7 +52,11 @@ export interface Asset {
   simTime: number
   ageMs: number
   backfilled: boolean
-  series: [number, number][]
+  series: Trace
+  inGap: boolean
+}
+export function lastKnown(asset: Asset) {
+  return asset.inGap || asset.ageMs >= 3000 || asset.quality === 'last_known'
 }
 export interface Entry {
   id: string
@@ -46,6 +74,7 @@ export interface Frame {
   speed: number
   assets: Record<string, Asset>
   timeline: Entry[]
+  losses: Loss[]
   metrics: {
     received: number
     invalid: number
@@ -75,6 +104,7 @@ export function emptyFrame(): Frame {
     speed: 1,
     assets: {},
     timeline: [],
+    losses: [],
     metrics: {
       received: 0,
       invalid: 0,
@@ -110,9 +140,9 @@ function describe(event: Recorded): Entry {
     p.title ??
     p.message ??
     (event.type === 'command_lifecycle'
-      ? String(p.action) + ' · ' + p.status
+      ? [p.action, p.status, p.reason].filter(Boolean).join(' · ')
       : event.type === 'gap'
-        ? String(p.lost_count) + ' records lost'
+        ? lossLabel(loss(event))
         : event.type === 'link_state'
           ? p.connected
             ? 'Edge link restored'
@@ -127,9 +157,9 @@ function describe(event: Recorded): Entry {
   }
 }
 // Preserve the altitude extremes of each display bucket, in chronological order.
-function series(events: Recorded[], end: number): [number, number][] {
+function series(events: Recorded[], end: number, losses: Loss[]): Trace {
   const samples = events.slice(Math.max(0, end - 120), end)
-  const points: [number, number][] = []
+  const points: Trace = []
   for (let i = 0; i < samples.length; i += 4) {
     const group = samples.slice(i, i + 4)
     let min = group[0],
@@ -138,8 +168,18 @@ function series(events: Recorded[], end: number): [number, number][] {
       if (Number(e.payload.agl_m) < Number(min.payload.agl_m)) min = e
       if (Number(e.payload.agl_m) >= Number(max.payload.agl_m)) max = e
     }
-    for (const e of min === max ? [min] : [min, max].sort(order))
+    for (const e of min === max ? [min] : [min, max].sort(order)) {
+      const prev = points.at(-1)?.[0]
+      if (
+        prev !== undefined &&
+        prev < e.sim_time_ms &&
+        losses.some((g) => g.start <= e.sim_time_ms && g.end >= prev)
+      ) {
+        // Null values split uPlot paths even when decimation dropped both boundary points.
+        points.push([(prev + e.sim_time_ms) / 2, null])
+      }
       points.push([e.sim_time_ms, Number(e.payload.agl_m)])
+    }
   }
   return points
 }
@@ -149,6 +189,7 @@ export class Index {
   diagnostics: Recorded[] = []
   transitions: Recorded[] = []
   duration = 0
+  losses: Loss[] = []
   private count = 0
   constructor(readonly live = false) {}
   add(event: Recorded) {
@@ -181,12 +222,19 @@ export class Index {
     }
   }
   finalize() {
+    // Replay knows eventual loss at the fixed revision. Project it at the
+    // beginning of the interval, even if the outbox reported it much later.
+    this.activity = this.activity.map((event) =>
+      event.type === 'gap' ? { ...event, sim_time_ms: Number(event.payload.start_ms) } : event,
+    )
     this.activity.sort(order)
+    this.losses = this.activity.filter((e) => e.type === 'gap').map(loss)
     this.transitions = this.activity.filter((e) => e.type === 'mission_transition')
     for (const poses of this.poses.values()) poses.sort(order)
   }
-  at(ms: number, wallNow?: number): Pick<Frame, 'assets' | 'timeline' | 'recordedState'> {
+  at(ms: number, wallNow?: number): Pick<Frame, 'assets' | 'timeline' | 'recordedState' | 'losses'> {
     const assets: Record<string, Asset> = {}
+    const losses = this.live ? this.activity.filter((e) => e.type === 'gap').map(loss) : this.losses
     for (const [id, poses] of this.poses) {
       const end = upperTime(poses, ms)
       if (!end) continue
@@ -194,6 +242,7 @@ export class Index {
         p = e.payload,
         measured = Number(p.measurement_time_ms)
       const wallAge = wallNow === undefined ? 0 : Math.max(0, wallNow - Date.parse(e.captured_at))
+      const relevant = losses.filter((g) => g.source === e.source_id && (!g.assetId || g.assetId === id))
       assets[id] = {
         id,
         position: p.position as [number, number],
@@ -207,13 +256,15 @@ export class Index {
         simTime: e.sim_time_ms,
         ageMs: Math.max(ms - measured, wallAge + e.sim_time_ms - measured),
         backfilled: e.backfilled === true,
-        series: series(poses, end),
+        series: series(poses, end, relevant),
+        inGap: relevant.some((g) => g.start <= ms && g.end >= ms),
       }
     }
     const activity = this.live ? [...this.activity, ...this.diagnostics].sort(order) : this.activity
     const end = upperTime(activity, ms)
     return {
       assets,
+      losses,
       recordedState: this.live
         ? undefined
         : String(this.transitions[upperTime(this.transitions, ms) - 1]?.payload.state ?? 'ready'),

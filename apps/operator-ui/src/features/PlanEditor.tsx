@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Save, Trash2 } from 'lucide-react'
 import { api } from './api'
@@ -8,10 +8,12 @@ import TerrainMap from '../views/TerrainMap'
 import { Panel, RendererBoundary } from '../components/Panel'
 import { Notice, Status } from '../components/Status'
 export default function PlanEditor({
+  onBlocked,
   mission,
   site,
   writable,
 }: {
+  onBlocked: (blocked: boolean) => void
   mission: Mission
   site: Site
   writable: boolean
@@ -26,6 +28,8 @@ export default function PlanEditor({
     setRoute((old) => old.map((p, j) => (j === i ? point : p)))
   }
   const persist = useMutation({
+    networkMode: 'always',
+    onError: () => qc.invalidateQueries({ queryKey: ['missions'] }),
     mutationFn: () =>
       api<Mission>('/missions/' + mission.id + '/plan', 'PUT', {
         expected_revision: baseRevision,
@@ -33,11 +37,15 @@ export default function PlanEditor({
         scenario,
       }),
     onSuccess: async (saved) => {
+      setRoute(saved.route)
       setBaseRevision(saved.revision)
       setMessage('Saved plan revision ' + saved.revision + '. Create a new run to use it.')
       await qc.invalidateQueries({ queryKey: ['missions'] })
     },
   })
+  const changed = scenario !== mission.scenario || JSON.stringify(route) !== JSON.stringify(mission.route)
+  const blocked = changed || baseRevision !== mission.revision || persist.isPending
+  useEffect(() => onBlocked(blocked), [blocked, onBlocked])
   const length = route.reduce((sum, p, i) => (i === 0 ? 0 : sum + Math.hypot(...toLocal(p, route[i - 1]))), 0)
   return (
     <div className="plan-grid">
@@ -136,8 +144,14 @@ export default function PlanEditor({
               ))}
             </select>
           </label>
+          {changed && (
+            <Notice>
+              Proposed v{baseRevision + 1} · {route.length} waypoints · {distance(length)} · {scenario}.
+              Validate and save to enable launch. Existing runs keep their original plan.
+            </Notice>
+          )}
           {mission.warnings?.map((w) => (
-            <Notice key={w}>{w}</Notice>
+            <Notice key={w}>Saved plan · {w}</Notice>
           ))}
           {baseRevision !== mission.revision && (
             <Notice>
@@ -157,7 +171,7 @@ export default function PlanEditor({
           {message && <p role="status">{message}</p>}
           <button
             className="primary full"
-            disabled={!writable || persist.isPending}
+            disabled={!writable || persist.isPending || baseRevision !== mission.revision}
             onClick={() => persist.mutate()}
           >
             <Save size={15} />

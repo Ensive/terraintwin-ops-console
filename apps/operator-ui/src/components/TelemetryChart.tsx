@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
+import type { Trace } from '../data/model'
 import uPlot from 'uplot'
 import 'uplot/dist/uPlot.min.css'
-export function TelemetryChart({ series }: { series: [number, number][] }) {
+export function TelemetryChart({ series, latest }: { series: Trace; latest: number }) {
   const host = useRef<HTMLDivElement>(null),
     plot = useRef<uPlot | null>(null)
   useEffect(() => {
@@ -22,6 +23,7 @@ export function TelemetryChart({ series }: { series: [number, number][] }) {
             stroke: '#b9e66c',
             fill: 'rgba(166,204,106,.09)',
             width: 1.75,
+            spanGaps: false,
             points: { show: false },
           },
         ],
@@ -47,7 +49,7 @@ export function TelemetryChart({ series }: { series: [number, number][] }) {
       role="img"
       aria-label={
         series.length
-          ? 'Recent sampled altitude, latest ' + series[series.length - 1][1].toFixed(1) + ' metres'
+          ? 'Recent sampled altitude, latest ' + latest.toFixed(1) + ' metres'
           : 'No altitude samples'
       }
       className="chart"

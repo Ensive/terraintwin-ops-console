@@ -7,6 +7,8 @@ export interface Mission {
   revision: number
   route: Point[]
   scenario: string
+  site_id?: string
+  site_hashes?: Record<string, string>
   terrain_version: string
   boundary: Point[]
   length_m: number
@@ -17,6 +19,7 @@ export interface Run {
   id: string
   mission_id: string
   state: RunState
+  last_report_at?: string | null
   control_version: number
   config: Mission & { source_mode?: 'deterministic' | 'ros2' | 'gazebo' }
   sim_time_ms: number
@@ -49,6 +52,8 @@ export interface Finding {
   provenance: string
 }
 export interface Command {
+  actor: string
+  created_at: string
   idempotency_key: string
   id: string
   status: string
@@ -59,6 +64,11 @@ export interface Site {
   id: string
   name: string
   version: string
+  attribution?: string
+  briefing?: string
+  seed?: number
+  criteria?: string
+  structures?: { name:string; footprint:Point[] }[]
   origin: Point
   bounds: [Point, Point]
   geofence: Point[]
@@ -72,7 +82,7 @@ export interface Site {
     asset_id: string
     image: string
   }[]
-  assets: { id: string; name: string; kind: string }[]
+  assets: { id: string; name: string; kind: string; role?: string }[]
   grid: {
     east_min: number
     north_min: number
@@ -81,7 +91,7 @@ export interface Site {
     cols: number
   }
   roads: Point[][]
-  bridge: [Point, Point]
+  bridge?: [Point, Point]
 }
 export function timecode(ms: number, hours = false) {
   const s = Math.max(0, Math.floor(ms / 1000))

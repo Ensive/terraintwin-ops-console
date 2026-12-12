@@ -38,7 +38,7 @@ interface BundledRecording {
   revision: number
   startMs: number
 }
-function start(id: string, recording?: BundledRecording) {
+function start(id: string, recording?: BundledRecording, allowCache = true) {
   stop()
   active = id
   worker = new Worker(new URL('./telemetry.worker.ts', import.meta.url), {
@@ -62,17 +62,17 @@ function start(id: string, recording?: BundledRecording) {
       stream: 'disconnected',
       error: 'Telemetry processor failed',
     })
-  worker.postMessage({ kind: 'init', id, recording })
+  worker.postMessage({ kind: 'init', id, recording, allowCache })
 }
-export function useTelemetry(runId: string | null, recording?: BundledRecording) {
+export function useTelemetry(runId: string | null, recording?: BundledRecording, allowCache = true) {
   useEffect(() => {
     if (!runId) return
-    if (active !== runId) start(runId, recording)
+    if (active !== runId) start(runId, recording, allowCache)
     refs++
     return () => {
       if (--refs === 0) stop()
     }
-  }, [runId, recording])
+  }, [runId, recording, allowCache])
   const current = useSyncExternalStore(subscribe, () => (active === runId ? frame : inactiveFrame))
   useLayoutEffect(() => {
     if (!current.receivedAt || !window.__terrainProfile) return

@@ -20,10 +20,12 @@ import {
   Vector3,
 } from 'three'
 import { useQuery } from '@tanstack/react-query'
+import { siteAsset } from '../features/sites'
 import { localData } from '../features/api'
 import { sceneYaw, terrainHeight, toLocal, toScene } from '../geo'
 import type { Point } from '../features/models'
-import type { TerrainProps } from './TerrainMap'
+import { lastKnown } from '../data/model'
+import { LastPositions, type TerrainProps } from './TerrainMap'
 import { Ruler } from 'lucide-react'
 
 declare global {
@@ -98,7 +100,8 @@ const Surface = memo(function Surface({
   onMeasure?: (p: Vector3) => void
 }) {
   const { grid } = site
-  const texture = useLoader(TextureLoader, '/site/terrain.jpg')
+  const raster = '/site/' + siteAsset(site, 'terrain.jpg')
+  const texture = useLoader(TextureLoader, raster)
   const geometry = useMemo(() => {
     const points: number[] = [],
       uv: number[] = [],
@@ -123,9 +126,9 @@ const Surface = memo(function Surface({
     return () => {
       geometry.dispose()
       texture.dispose()
-      useLoader.clear(TextureLoader, '/site/terrain.jpg')
+      useLoader.clear(TextureLoader, raster)
     }
-  }, [geometry, texture])
+  }, [geometry, texture, raster])
   return (
     <mesh
       geometry={geometry}
@@ -172,11 +175,12 @@ const AssetMesh = memo(function AssetMesh({
   lon,
   lat,
   up,
+  stale,
   heading,
   origin,
   selected,
   onSelect,
-}: MarkerProps & { up: number; heading: number; origin: Point }) {
+}: MarkerProps & { stale: boolean; up: number; heading: number; origin: Point }) {
   const [east, north] = toLocal([lon, lat], origin)
   return (
     <mesh
@@ -188,7 +192,7 @@ const AssetMesh = memo(function AssetMesh({
       }}
     >
       <boxGeometry args={id.startsWith('uav') ? [12, 4, 20] : [9, 7, 14]} />
-      <meshBasicMaterial color={selected ? '#e4ff91' : '#88dce4'} />
+      <meshBasicMaterial color={stale ? '#ffbf68' : selected ? '#e4ff91' : '#88dce4'} />
       <mesh position={[0, 0, -10]} rotation={[Math.PI / -2, 0, 0]}>
         <coneGeometry args={[5, 10, 4]} />
         <meshBasicMaterial color="#fff" />
@@ -240,7 +244,30 @@ const gl = { antialias: true }
 const setBackground: NonNullable<CanvasProps['onCreated']> = ({ scene }) => {
   scene.background = new Color('#142625')
 }
+function ScenePaint({ time }: { time: number }) {
+  const { scene, gl, invalidate } = useThree()
+  useLayoutEffect(() => {
+    const node = gl.domElement.closest<HTMLElement>('.scene-canvas')
+    const previous = scene.onAfterRender
+    let token = 0
+    scene.onAfterRender = (...args) => {
+      previous.call(scene, ...args)
+      if (!token && node)
+        token = requestAnimationFrame(() => {
+          node.dataset.renderMs = String(time)
+        })
+    }
+    invalidate()
+    return () => {
+      scene.onAfterRender = previous
+      cancelAnimationFrame(token)
+    }
+  }, [scene, gl, time, invalidate])
+  return null
+}
+
 export default function TerrainScene({
+  replayMs,
   site,
   route,
   assets,
@@ -256,8 +283,8 @@ export default function TerrainScene({
   useLayoutEffect(() => () => cleanup.current?.(), [])
 
   const { data: heights, error } = useQuery({
-    queryKey: ['heightmap'],
-    queryFn: () => localData<number[][]>('heightmap.json'),
+    queryKey: ['heightmap', site.id, site.version],
+    queryFn: () => localData<number[][]>(siteAsset(site, 'heightmap.json')),
     staleTime: Infinity,
   })
   const [measuring, setMeasuring] = useState(false),
@@ -269,7 +296,7 @@ export default function TerrainScene({
   if (error) throw error
   if (!heights) return <div className="loading">Loading elevation grid…</div>
   return (
-    <div className="terrain-scene">
+    <div className="terrain-scene scene-canvas">
       <Canvas frameloop="demand" dpr={dpr} camera={camera} gl={gl} onCreated={setBackground}>
         <Orbit cleanup={cleanup} />
         <Surface site={site} heights={heights} onMeasure={measuring ? measure : undefined} />
@@ -281,6 +308,7 @@ export default function TerrainScene({
             lon={asset.position[0]}
             lat={asset.position[1]}
             origin={site.origin}
+            stale={lastKnown(asset)}
             up={asset.originHeight}
             heading={asset.heading}
             selected={asset.id === selected}
@@ -300,7 +328,9 @@ export default function TerrainScene({
           />
         ))}
         <Measurement points={points} />
+        {replayMs !== undefined && <ScenePaint time={replayMs} />}
       </Canvas>
+      <LastPositions assets={assets} />
       <button
         className="measure"
         aria-pressed={measuring}

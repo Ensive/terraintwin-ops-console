@@ -30,6 +30,7 @@ import {
   type Run,
   type Site,
 } from '../features/models'
+import { lastKnown } from '../data/model'
 import type { useTelemetry } from '../data/telemetry'
 import { useOperator } from '../features/operator'
 const TerrainScene = lazy(() => import('./TerrainScene'))
@@ -106,11 +107,13 @@ const AssetRow = memo(function AssetRow({
   a,
   selected,
   hasPose,
+  stale,
   onAsset,
 }: {
   a: Site['assets'][number]
   selected: boolean
   hasPose: boolean
+  stale: boolean
   onAsset: (id: string) => void
 }) {
   const air = a.kind.toUpperCase() === 'UAV',
@@ -127,12 +130,12 @@ const AssetRow = memo(function AssetRow({
       <span className="asset-name">
         <strong>{a.name}</strong>
         <small>
-          {a.id.toUpperCase()} · {air ? 'Aerial' : 'Ground'}
+          {a.id.toUpperCase()} · {stale ? 'Last known' : air ? 'Aerial' : 'Ground'}
         </small>
       </span>
       <span
-        className={'asset-signal ' + (hasPose ? 'has-data' : '')}
-        title={hasPose ? 'Reported pose available' : 'Waiting for pose'}
+        className={'asset-signal ' + (stale ? 'stale' : hasPose ? 'has-data' : '')}
+        title={stale ? 'Last known position' : hasPose ? 'Reported pose available' : 'Waiting for pose'}
       >
         <Activity size={17} />
       </span>
@@ -171,6 +174,7 @@ export function AssetPanel({
             key={a.id}
             a={a}
             selected={a.id === selected}
+            stale={!!assets[a.id] && lastKnown(assets[a.id])}
             hasPose={!!assets[a.id]}
             onAsset={onAsset}
           />
@@ -181,6 +185,12 @@ export function AssetPanel({
           <span className="overline">{asset?.name} telemetry</span>
           <Quality ageMs={active?.ageMs} source={active?.quality} />
         </div>
+        {active && (
+          <div className="measurement">
+            {active.quality === 'last_known' ? 'GNSS degraded' : active.quality.toUpperCase()} · fix age{' '}
+            {(active.ageMs / 1000).toFixed(1)} s {active.inGap ? '· evidence missing' : ''}
+          </div>
+        )}
         <dl className="telemetry-stats">
           <div>
             <dt>Height AGL</dt>
@@ -206,7 +216,7 @@ export function AssetPanel({
           <span className="mono tiny">AGL / M</span>
         </div>
         {active && active.series.length > 1 ? (
-          <TelemetryChart series={active.series} />
+          <TelemetryChart series={active.series} latest={active.agl} />
         ) : (
           <div className="chart-empty">Awaiting recorded samples</div>
         )}
@@ -391,7 +401,7 @@ export function Workspace({
             timecode(frame.timeMs, true),
             historical ? 'Recorded time' : 'Run-relative',
           ],
-          [Compass, 'Terrain model', 'Riverside', 'Local synthetic site'],
+          [Compass, 'Terrain model', site.name, site.attribution ? site.version : 'Local synthetic site'],
         ].map(([icon, label, value, caption]) => {
           const Icon = icon as typeof Flag
           return (
@@ -408,8 +418,34 @@ export function Workspace({
           )
         })}
       </div>
+      {site.attribution && (
+        <section className="panel-body" aria-label="Inspection briefing">
+          <strong>{site.briefing}</strong>
+          <p>{site.criteria}</p>
+          <small>{site.attribution}</small>
+          <details>
+            <summary>
+              Route and asset roles · seed {site.seed} · {plan.route.length} waypoints
+            </summary>
+            {site.assets.map((a) => (
+              <p key={a.id}>
+                {a.name} · {a.role}
+              </p>
+            ))}
+            <ol>
+              {plan.route.map(([lon, lat], i) => (
+                <li key={i}>
+                  {lat.toFixed(6)}° N, {Math.abs(lon).toFixed(6)}° W
+                </li>
+              ))}
+            </ol>
+          </details>
+        </section>
+      )}
       <div className="live-grid">
         <TerrainPanel
+          replayMs={historical ? frame.timeMs : undefined}
+          key={site.version}
           site={site}
           route={plan.route}
           assets={frame.assets}
@@ -436,7 +472,19 @@ export function Workspace({
             <ArrowDownToLine size={14} />
             <span>Export</span>
             {['json', 'geojson', 'text'].map((f) => (
-              <a key={f} href={'/api/runs/' + run.id + '/export?format=' + f} download>
+              <a
+                key={f}
+                href={
+                  '/api/runs/' +
+                  run.id +
+                  '/export?format=' +
+                  f +
+                  (historical && frame.replayRevision !== undefined
+                    ? '&revision=' + frame.replayRevision
+                    : '')
+                }
+                download
+              >
                 {f === 'text' ? 'Summary' : f.toUpperCase()}
               </a>
             ))}

@@ -17,15 +17,19 @@ import {
   Route,
   X,
 } from 'lucide-react'
-import { api, establishSession, localData, type Session } from './features/api'
-import { errorText, sourceName, type Finding, type Mission, type Run, type Site } from './features/models'
+import { TeamProfile, TeamSignIn } from './features/TeamSession'
+import { api, TeamSignInRequired, establishSession, type Session } from './features/api'
+import { errorText, sourceName, type Finding, type Mission, type Run } from './features/models'
 import { navigate, useOperator, type Page } from './features/operator'
-import { loadReplay, returnLive, setReplay, useTelemetry } from './data/telemetry'
+import { loadReplay, pauseReplay, returnLive, setReplay, useTelemetry } from './data/telemetry'
 import { HistoricalBanner, Notice, StreamStatus } from './components/Status'
 import { Workspace } from './views/Workspace'
+import { loadSite } from './features/sites'
 import Library from './views/Library'
 import PlanEditor from './features/PlanEditor'
-import { CommandBar } from './features/CommandBar'
+import { Decisions } from './features/Decisions'
+import { deviceLink } from './features/contact'
+import { CommandBar, ControlRecord } from './features/CommandBar'
 import { Playback } from './features/Playback'
 import { DiagnosticsView } from './features/Diagnostics'
 import FindingDetail from './features/FindingDetail'
@@ -102,37 +106,61 @@ export default function App() {
     staleTime: Infinity,
     retry: false,
   })
-  const siteQ = useQuery({
-    queryKey: ['site'],
-    queryFn: () => localData<Site>('site.json'),
-    staleTime: Infinity,
-  })
   const missionsQ = useQuery({
-    queryKey: ['missions'],
-    queryFn: () => api<Mission[]>('/missions'),
+    queryKey: ['missions', missionId],
+    queryFn: async () =>
+      missionId
+        ? api<Mission>('/missions/' + encodeURIComponent(missionId))
+        : ((await api<Mission[]>('/missions?limit=1'))[0] ?? null),
     enabled: session.isSuccess,
+    refetchInterval: page === 'plan' ? 5000 : false,
   })
-  const missions = missionsQ.data ?? [],
-    mission = missionId ? missions.find((m) => m.id === missionId) : missions[0]
+  const mission = missionsQ.data
   useEffect(() => {
-    if (mission && !missionId) navigate({ missionId: mission.id }, true)
-  }, [mission, missionId])
+    if (mission && !missionId) {
+      qc.setQueryData(['missions', mission.id], mission)
+      navigate({ missionId: mission.id }, true)
+    }
+    if (!missionId && missionsQ.isSuccess && !mission) navigate({ page: 'library' }, true)
+  }, [mission, missionId, missionsQ.isSuccess, qc])
   useEffect(() => {
     setHighlight(null)
-  }, [missionId])
+  }, [missionId, runOverride])
   const runs = useQuery({
-    queryKey: ['runs', mission?.id],
-    queryFn: () => api<Run[]>('/missions/' + mission!.id + '/runs'),
-    enabled: !!mission,
-    refetchInterval: 1500,
+    queryKey: ['runs', mission?.id, 'recent'],
+    queryFn: () => api<Run[]>('/missions/' + encodeURIComponent(mission!.id) + '/runs?limit=20'),
+    enabled: !!mission && (!runOverride || page === 'replay'),
+    refetchInterval: !runOverride ? 1500 : false,
   })
-  const run = runOverride ? runs.data?.find((r) => r.id === runOverride) : runs.data?.[0]
+  const bookmark = useQuery({
+    queryKey: ['runs', mission?.id, 'bookmark', runOverride],
+    enabled: !!mission && !!runOverride,
+    queryFn: async () => {
+      const record = await api<Run>('/runs/' + encodeURIComponent(runOverride!))
+      if (record.mission_id !== mission!.id) throw new Error('Run unavailable for this mission')
+      return record
+    },
+    placeholderData: () => runs.data?.find((r) => r.id === runOverride),
+    refetchInterval: page === 'replay' ? false : 1500,
+  })
+  const run = runOverride ? bookmark.data : runs.data?.[0]
+  const [unvalidated, setUnvalidated] = useState(false)
+  const shownPlan = page === 'plan' ? mission : (run?.config ?? mission)
+  const siteId = shownPlan?.site_id ?? 'riverside-bridge'
+  const terrainVersion = shownPlan?.terrain_version ?? 'riverside-v1'
+  const siteQ = useQuery({
+    queryKey: ['site', siteId, terrainVersion, shownPlan?.site_hashes],
+    queryFn: () => loadSite(siteId, terrainVersion, shownPlan?.site_hashes),
+    staleTime: Infinity,
+    retry: false,
+  })
   const external = run?.config.source_mode === 'ros2' || run?.config.source_mode === 'gazebo'
   const finishCapture = useMutation({
     mutationFn: () => api<Run>('/runs/' + run!.id + '/finish-capture', 'POST', {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['runs', mission?.id] }),
   })
-  const frame = useTelemetry(run?.id ?? null)
+  const teamSession = session.data?.deployment === 'team'
+  const frame = useTelemetry(run?.id ?? null, undefined, !teamSession)
   const findingsQ = useQuery({
     queryKey: ['findings', run?.id],
     queryFn: () => api<Finding[]>('/runs/' + run!.id + '/findings'),
@@ -140,7 +168,13 @@ export default function App() {
     refetchInterval: 1800,
   })
   const findings = findingsQ.data ?? [],
-    detail = findings.find((f) => f.id === findingId)
+    requestedFinding = findings.find((f) => f.id === findingId),
+    detail =
+      requestedFinding &&
+      (page !== 'replay' ||
+        (frame.mode === 'replay' && frame.replayFindingIds?.includes(requestedFinding.id)))
+        ? requestedFinding
+        : undefined
   useEffect(() => {
     document.title = (mission?.name ?? 'Riverside Bridge') + ' · ' + titles[page] + ' | TerrainTwin'
   }, [mission?.name, page])
@@ -151,7 +185,7 @@ export default function App() {
       navigate({
         page: p,
         findingId: null,
-        runId: p === 'replay' ? (run?.id ?? null) : null,
+        runId: run?.id ?? null,
       })
     },
     [run?.id],
@@ -165,10 +199,14 @@ export default function App() {
   )
   useEffect(() => {
     if (detail) {
+      if (page === 'replay') {
+        pauseReplay()
+        setReplay(detail.sim_time_ms)
+      }
       useOperator.setState({ selected: detail.asset_id })
       setHighlight(detail.id)
     }
-  }, [detail?.id])
+  }, [detail?.id, page])
   const previousPage = useRef(page)
   useEffect(() => {
     if (previousPage.current === 'replay' && page !== 'replay') {
@@ -199,14 +237,15 @@ export default function App() {
   const onRun = async (r: Run) => {
     await qc.invalidateQueries({ queryKey: ['runs', mission?.id] })
     await qc.invalidateQueries({ queryKey: ['missions'] })
-    navigate({ runId: r.id }, true)
+    qc.setQueryData(['runs', r.mission_id, 'bookmark', r.id], r)
+    navigate({ missionId: r.mission_id, page: 'live', runId: r.id, findingId: null }, true)
   }
   const newRun = useMutation({
-    mutationFn: () => api<Run>('/missions/' + mission!.id + '/runs', 'POST', {}),
-    onSuccess: (r) => {
-      onRun(r)
-      go('live')
-    },
+    networkMode: 'always',
+    mutationFn: () =>
+      api<Run>('/missions/' + mission!.id + '/runs', 'POST', { expected_revision: mission!.revision }),
+    onSuccess: onRun,
+    onError: () => qc.invalidateQueries({ queryKey: ['missions'] }),
   })
   const changeRole = useMutation({
     mutationFn: (role: string) => api<Session>('/session', 'POST', { role }),
@@ -249,12 +288,13 @@ export default function App() {
     page !== 'replay' &&
     frame.mode !== 'replay'
   const publicSession = session.data?.deployment === 'public'
-  const canChangeRole = !!session.data && !publicSession
+  const canChangeRole = session.data?.deployment === 'local'
   const selectMission = (id: string) => {
     navigate({ missionId: id, page: 'live', findingId: null, runId: null })
     setNavOpen(false)
   }
-  const error = session.error || missionsQ.error || siteQ.error || runs.error
+  if (session.error instanceof TeamSignInRequired) return <TeamSignIn />
+  const error = session.error || missionsQ.error || siteQ.error || bookmark.error || runs.error
   return (
     <div className={'shell ' + (sideCompact ? 'compact-nav ' : '') + (navOpen ? 'nav-open' : '')}>
       <a className="skip" href="#workspace">
@@ -306,7 +346,7 @@ export default function App() {
               <Box size={17} />
             </span>
             <span>
-              <b>{publicSession ? 'Hosted simulator' : 'Local simulator'}</b>
+              <b>{teamSession ? 'Team simulator' : publicSession ? 'Hosted simulator' : 'Local simulator'}</b>
               <small>{sourceName(run)}</small>
             </span>
           </div>
@@ -326,7 +366,9 @@ export default function App() {
                 {changeRole.error && <Notice>{errorText(changeRole.error)}</Notice>}
               </div>
             )}
-            {canChangeRole ? (
+            {teamSession && session.data ? (
+              <TeamProfile session={session.data} />
+            ) : canChangeRole ? (
               <button className="profile" onClick={() => setProfile(!profile)} aria-expanded={profile}>
                 <span className="avatar">
                   <CircleUserRound size={20} />
@@ -426,12 +468,14 @@ export default function App() {
                         {finishCapture.isPending ? 'Finishing capture…' : 'Finish capture'}
                       </button>
                     )}
-                    {runs.isSuccess && !external && (
+                    {(runOverride ? bookmark.isSuccess : runs.isSuccess) && !external && !!siteQ.data && (
                       <CommandBar
                         sessionEpoch={serverMode?.epoch ?? 0}
                         key={run?.id ?? mission.id}
                         run={run}
                         mission={mission.id}
+                        revision={mission.revision}
+                        actor={session.data?.actor}
                         writable={writable}
                         onNew={onRun}
                       />
@@ -441,7 +485,7 @@ export default function App() {
                 {page === 'plan' && (
                   <button
                     className="primary"
-                    disabled={!writable || newRun.isPending}
+                    disabled={!writable || newRun.isPending || !siteQ.data || unvalidated}
                     onClick={() => newRun.mutate()}
                   >
                     <Play size={14} />
@@ -475,19 +519,47 @@ export default function App() {
           {page === 'live' && run && mission && run.config.revision !== mission.revision && (
             <div className="feedback">
               This run uses plan v{run.config.revision}. Saved plan v{mission.revision} is available.{' '}
-              <button disabled={!writable || newRun.isPending} onClick={() => newRun.mutate()}>
+              <button disabled={!writable || newRun.isPending || !siteQ.data} onClick={() => newRun.mutate()}>
                 Create updated run
               </button>
             </div>
           )}
           {frame.error && <Notice>{frame.error}</Notice>}
-          {mission && siteQ.data ? (
+          {mission && run && (page === 'live' || page === 'plan') && (
+            <section aria-label="Run comparison" className="run-comparison">
+              <strong>
+                Run {run.id.slice(0, 12)} · {run.state}
+              </strong>
+              <span>
+                Frozen v{run.config.revision} · {run.config.route.length} waypoints ·{' '}
+                {run.config.terrain_version} · {run.config.scenario}
+              </span>
+              <span>
+                Saved v{mission.revision} · {mission.route.length} waypoints · {mission.terrain_version} ·{' '}
+                {mission.scenario}
+              </span>
+              {!external && (
+                <span>
+                  Device link · {deviceLink(run.last_report_at)} · Last contact{' '}
+                  {run.last_report_at ? new Date(run.last_report_at).toLocaleTimeString() : 'unknown'}
+                </span>
+              )}
+              {!external && <ControlRecord run={run} />}
+            </section>
+          )}
+          {page === 'live' && mission?.warnings?.map((w) => <Notice key={w}>{w}</Notice>)}
+          {page === 'library' && session.isSuccess ? (
+            <Library writable={writable} onSelect={selectMission} />
+          ) : mission && siteQ.data ? (
             <>
               {page === 'plan' && (
-                <PlanEditor key={mission.id} mission={mission} site={siteQ.data} writable={writable} />
-              )}
-              {page === 'library' && (
-                <Library missions={missions} writable={writable} onSelect={selectMission} />
+                <PlanEditor
+                  onBlocked={setUnvalidated}
+                  key={mission.id}
+                  mission={mission}
+                  site={siteQ.data}
+                  writable={writable}
+                />
               )}
               {page === 'replay' && (
                 <>
@@ -496,9 +568,9 @@ export default function App() {
                     <Playback
                       frame={frame}
                       findings={findings.filter((f) => frame.replayFindingIds?.includes(f.id))}
-                      runs={runs.data ?? []}
+                      runs={runs.data?.some((r) => r.id === run.id) ? runs.data : [run, ...(runs.data ?? [])]}
                       runId={run.id}
-                      onRun={(id) => navigate({ runId: id })}
+                      onRun={(id) => navigate({ runId: id, findingId: null })}
                     />
                   ) : (
                     <div className="feedback">
@@ -526,32 +598,57 @@ export default function App() {
                   findingId={highlight ?? findingId}
                 />
               )}
+              {run && (page === 'live' || (page === 'replay' && frame.mode === 'replay')) && (
+                <Decisions
+                  key={run.id}
+                  run={run}
+                  frame={frame}
+                  writable={writable}
+                  actor={session.data?.actor}
+                  sessionEpoch={serverMode?.epoch ?? 0}
+                  onFinding={selectFinding}
+                />
+              )}
               {page === 'diagnostics' &&
                 (run ? (
                   <DiagnosticsView run={run} frame={frame} writable={writable} />
                 ) : (
                   <p className="empty">Create a run to inspect its diagnostics.</p>
                 ))}
-              {findingId && detail && run && (
-                <FindingDetail
-                  key={detail.id}
-                  finding={detail}
-                  runId={run.id}
-                  writable={writable}
-                  onClose={() => navigate({ findingId: null })}
-                  onSeek={() => {
-                    pendingSeek.current = detail.sim_time_ms
-                    if (page === 'replay') setReplay(detail.sim_time_ms)
-                    navigate({ page: 'replay', findingId: null })
-                  }}
-                />
-              )}
-              {findingId && findingsQ.isSuccess && !detail && (
-                <Notice>
-                  This finding is unavailable in the selected run.{' '}
-                  <button onClick={() => navigate({ findingId: null })}>Dismiss</button>
-                </Notice>
-              )}
+              {findingId &&
+                detail &&
+                run &&
+                (page !== 'replay' || (!frame.playing && frame.timeMs === detail.sim_time_ms)) && (
+                  <FindingDetail
+                    reviewable={
+                      teamSession
+                        ? session.data?.role === 'reviewer' &&
+                          serverMode?.mode === 'live' &&
+                          page !== 'replay' &&
+                          frame.mode !== 'replay'
+                        : writable
+                    }
+                    key={detail.id}
+                    finding={detail}
+                    runId={run.id}
+                    writable={writable}
+                    onClose={() => navigate({ findingId: null })}
+                    onSeek={() => {
+                      if (page === 'replay') setReplay(detail.sim_time_ms)
+                      else pendingSeek.current = detail.sim_time_ms
+                      navigate({ page: 'replay', findingId: null })
+                    }}
+                  />
+                )}
+              {findingId &&
+                findingsQ.isSuccess &&
+                (page !== 'replay' || frame.mode === 'replay') &&
+                !detail && (
+                  <Notice>
+                    This finding is unavailable in the selected recording revision.{' '}
+                    <button onClick={() => navigate({ findingId: null })}>Dismiss</button>
+                  </Notice>
+                )}
             </>
           ) : siteQ.data && error ? (
             <div className="panel">
@@ -572,7 +669,13 @@ export default function App() {
             </div>
           ) : (
             <div className="loading">
-              {missionsQ.isSuccess ? 'Mission unavailable in this workspace' : 'Loading Riverside workspace…'}
+              {siteQ.error
+                ? 'Terrain unavailable'
+                : mission
+                  ? 'Loading site…'
+                  : missionsQ.isSuccess
+                    ? 'Mission unavailable in this workspace'
+                    : 'Loading workspace…'}
             </div>
           )}
         </div>

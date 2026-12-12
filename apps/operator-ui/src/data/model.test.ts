@@ -85,3 +85,43 @@ test('offline replay may recover from an unreachable backend, while auth denial 
   expect(canUseDownloadedHistory({ status: 403 })).toBe(false)
   expect(canUseDownloadedHistory(new Error('Invalid recording'))).toBe(false)
 })
+
+test('recorded loss breaks only the affected trace, from the first missing mission time', () => {
+  const idx = new Index()
+  for (let i = 1; i <= 8; i++) {
+    const e = pose(i, i * 100)
+    idx.add(e)
+    idx.add({ ...e, asset_id: 'b', cursor: i + 10 })
+  }
+  idx.add({ ...pose(19, 950), type: 'gap', payload: { start_ms: 425, end_ms: 475, lost_count: 8 } })
+  idx.finalize()
+  expect(idx.at(400).timeline).toEqual([])
+  expect(idx.at(450).timeline[0].label).toBe('edge · a · 425–475 ms · 8 records lost')
+  expect(idx.at(450).assets.a.inGap).toBe(true)
+  expect(idx.at(450).assets.b.inGap).toBe(false)
+  expect(idx.at(800).assets.a.series).toContainEqual([450, null])
+  expect(idx.at(800).assets.b.series.some(([, v]) => v === null)).toBe(false)
+})
+test('new power reports with a frozen fix and old backfill retain measurement age', () => {
+  const index = new Index(true)
+  const fresh = pose(1, 1000)
+  index.add(fresh)
+  const report = pose(2, 4500)
+  report.payload.position_source = 'last_known'
+  report.payload.measurement_time_ms = 1000
+  report.captured_at = '2026-01-01T00:00:03.500Z'
+  index.add(report)
+  index.add({ ...pose(3, 3500), backfilled: true })
+  const time = Date.parse(fresh.captured_at)
+  expect(index.at(4500, time + 4500).assets.a.ageMs).toBe(4500)
+  expect(index.at(4500, time + 9000).assets.a.ageMs).toBe(9000)
+})
+test('timeline includes the checkpoint reason', () => {
+  const idx = new Index(true)
+  idx.add({
+    ...pose(1, 100),
+    type: 'command_lifecycle',
+    payload: { action: 'return_home', status: 'rejected', reason: 'GNSS degraded' },
+  })
+  expect(idx.at(100).timeline[0].label).toBe('return_home · rejected · GNSS degraded')
+})

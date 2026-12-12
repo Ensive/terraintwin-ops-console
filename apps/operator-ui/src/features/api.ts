@@ -35,10 +35,14 @@ export async function localData<T>(path: string): Promise<T> {
 export interface Session {
   role: string
   workspace: string
-  deployment?: 'local' | 'public'
+  actor: string
+  deployment?: 'local' | 'public' | 'team'
 }
+export class TeamSignInRequired extends Error {}
 export async function establishSession(): Promise<Session> {
   const response = await fetch('/api/session', { credentials: 'same-origin' })
+  if (response.status === 401 && response.headers.get('X-Terrain-Mode') === 'team')
+    throw new TeamSignInRequired()
   if (response.status === 401) return api<Session>('/session', 'POST', { role: 'operator' })
   if (!response.ok) throw new Error('Session unavailable (' + response.status + ')')
   return response.json()
