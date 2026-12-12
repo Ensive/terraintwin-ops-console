@@ -35,3 +35,20 @@ jobs:
         with:
           name: browser-diagnostics
           path: apps/operator-ui/test-results/
+  inspection-drills:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/operator-ui/package-lock.json
+      - name: Exercise dependency loss, visible replay, cold recovery and hosted roles
+        env:
+          DRILL_HOST: ${{ runner.environment }}
+        run: bash scripts/acceptance-drills.sh
