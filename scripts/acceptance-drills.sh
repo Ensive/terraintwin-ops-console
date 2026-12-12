@@ -9,6 +9,7 @@ export DEMO_PORT=4196
 stack=(docker compose -p terrain-delivery -f compose.yaml)
 echo "Integrated release $(git rev-parse HEAD)"
 npm ci --prefix apps/operator-ui
+python3 scripts/test_recovery.py
 make demo DEMO_PROJECT=terrain-delivery
 python3 scripts/health.py --project terrain-delivery
 (
@@ -21,8 +22,11 @@ python3 scripts/health.py --project terrain-delivery
 openssl req -x509 -newkey rsa:3072 -nodes -keyout "$work/key.pem" -out "$work/cert.pem" -subj '/CN=disposable-restore' -days 1 2>/dev/null
 python3 scripts/recovery.py backup --project terrain-delivery --certificate "$work/cert.pem" --output "$work/cold.cms"
 checksum=$(sha256sum "$work/cold.cms" | cut -d' ' -f1)
+start=$SECONDS
 python3 scripts/recovery.py restore --project terrain-restore-ci --directory "$work/isolated" --port 4184 --certificate "$work/cert.pem" --key "$work/key.pem" --input "$work/cold.cms" --sha256 "$checksum"
+python3 scripts/health.py --project terrain-restore-ci
 node apps/operator-ui/tests/restore.mjs after http://127.0.0.1:4184 "$work/check.json"
+echo "Restore through health checks and browser playback took $((SECONDS-start)) seconds"
 (cd "$work/isolated/release" && DEMO_PORT=4184 docker compose -p terrain-restore-ci -f compose.yaml -f recovery.json stop)
 mkdir -p .local/team
 {

@@ -9,13 +9,16 @@ from pathlib import Path
 import re
 import shutil
 import subprocess as sp
+import sys
 import tarfile
 import tempfile
 import time
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 VOLUMES = {"db": "database", "objects": "objects", "edge": "edge"}
 SERVICES = ("db", "objects", "edge", "worker", "api", "init", "web")
+SITE = Path("apps/operator-ui/public/site")
 
 
 def docker(*args):
@@ -73,20 +76,129 @@ def assert_cold(project, stack):
             raise SystemExit(f"Unexpected or busy {volume} volume")
 
 
+def same_source(source, expected):
+    """Resolve release symlinks and the Docker VM's macOS bind path aliases."""
+    path = Path(source)
+    if not path.is_absolute():
+        return False
+    if sys.platform == "darwin" and not path.exists():
+        for prefix in ("/mnt/mac", "/host_mnt", "/run/desktop/mnt/host"):
+            if path.is_relative_to(prefix):
+                path = Path("/") / path.relative_to(prefix)
+                break
+    return path.exists() and expected.exists() and path.samefile(expected)
+
+
+def check_sources(stack, root, vm):
+    for service, target in (
+        ("api", "/site"),
+        ("worker", "/site"),
+        ("init", "/site"),
+        ("edge", "/app/site"),
+        ("objects", "/config/s3.json"),
+    ):
+        expected = root / SITE
+        if service == "objects":
+            expected = root / (".local/vm/s3.json" if vm else "deploy/s3.json")
+        mounts = [
+            m
+            for m in stack[service]["Mounts"]
+            if m["Destination"] == target or m["Destination"].startswith(target + "/")
+        ]
+        if (
+            len(mounts) != 1
+            or mounts[0]["Destination"] != target
+            or mounts[0]["Type"] != "bind"
+            or mounts[0]["RW"]
+            or not same_source(mounts[0]["Source"], expected)
+        ):
+            raise SystemExit(
+                f"Unexpected {service} bind at {target}. Check the deployed release and --vm."
+            )
+
+
+def check_settings(release, environment, vm):
+    """Check the actual captured credentials without printing them on failure."""
+    env = {
+        svc: dict(pair.split("=", 1) for pair in environment[svc]) for svc in SERVICES
+    }
+    api = env["api"]
+    try:
+        config = release / (".local/vm" if vm else "deploy")
+        identities = json.loads((config / "s3.json").read_text())["identities"]
+        if not any(
+            credential.get("accessKey") == api["S3_ACCESS_KEY"]
+            and credential.get("secretKey") == api["S3_SECRET_KEY"]
+            for identity in identities
+            for credential in identity["credentials"]
+        ):
+            raise ValueError
+        db_password = env["db"]["POSTGRES_PASSWORD"]
+        if unquote(urlsplit(api["DATABASE_URL"]).password or "") != db_password:
+            raise ValueError
+        if api["EDGE_TOKEN"] != env["edge"]["EDGE_TOKEN"]:
+            raise ValueError
+        for name in ("init", "worker"):
+            for key in (
+                "DATABASE_URL",
+                "DEMO_MODE",
+                "S3_ENDPOINT",
+                "S3_ACCESS_KEY",
+                "S3_SECRET_KEY",
+                "S3_BUCKET",
+                "SESSION_SECRET",
+                "TEAM_KEY",
+            ):
+                if api.get(key) != env[name].get(key):
+                    raise ValueError
+        if vm:
+            saved = dict(
+                line.split("=", 1)
+                for line in (config / "settings.env").read_text().splitlines()
+                if line.strip() and not line.startswith("#")
+            )
+            expected = dict(
+                VM_DB_PASSWORD=db_password,
+                VM_OBJECT_SECRET=api["S3_SECRET_KEY"],
+                SESSION_SECRET=api["SESSION_SECRET"],
+                EDGE_TOKEN=api["EDGE_TOKEN"],
+            )
+            if api["DEMO_MODE"] == "team":
+                expected["TEAM_KEY"] = api["TEAM_KEY"]
+            if any(saved.get(key) != value for key, value in expected.items()):
+                raise ValueError
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise SystemExit(
+            "Snapshot configuration does not match the service credentials. Check the release and --vm."
+        ) from None
+
+
+def prepare_site(release):
+    # tarfile's data filter creates directories under the process umask (077).
+    # Only the public site tree is bind-mounted into services running as UID 10001.
+    site = release / SITE
+    if not site.is_dir() or not (site / "site.json").is_file():
+        raise SystemExit("Incomplete site in snapshot")
+    for path in (site, *site.rglob("*")):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise SystemExit("Unexpected site entry in snapshot")
+        path.chmod(0o755 if path.is_dir() else 0o644)
+
+
 def backup(args):
     stack = containers(args.project)
     assert_cold(args.project, stack)
+    check_sources(stack, ROOT, args.vm)
     with tempfile.TemporaryDirectory() as temp:
         release = Path(temp, "release")
         release.mkdir()
         shutil.copy(ROOT / "compose.yaml", release)
         shutil.copytree(ROOT / "deploy", release / "deploy")
-        shutil.copytree(
-            ROOT / "apps/operator-ui/public/site",
-            release / "apps/operator-ui/public/site",
-        )
+        shutil.copytree(ROOT / SITE, release / SITE)
         if args.vm:
-            shutil.copytree(ROOT / ".local/vm", release / ".local/vm")
+            (release / ".local/vm").mkdir(parents=True)
+            for name in ("s3.json", "settings.env"):
+                shutil.copy(ROOT / ".local/vm" / name, release / ".local/vm" / name)
         manifest = {
             "captured_at": datetime.now(timezone.utc).isoformat(),
             "release": ROOT.name
@@ -97,6 +209,7 @@ def backup(args):
             "images": {name: stack[name]["Image"] for name in SERVICES},
             "environment": {name: stack[name]["Config"]["Env"] for name in SERVICES},
         }
+        check_settings(release, manifest["environment"], args.vm)
         (release / "snapshot.json").write_text(json.dumps(manifest))
         # Never pass the Docker socket or decryption key to the archive helper.
         if args.with_images:
@@ -217,9 +330,15 @@ def restore(args):
             for entry in archive:
                 if not entry.name.startswith("release/") and entry.name != "release":
                     break
+                if not entry.isdir() and not entry.isfile():
+                    raise SystemExit("Unexpected release entry in snapshot")
                 archive.extract(entry, path=dest, filter="data")
         release = dest / "release"
         manifest = json.loads((release / "snapshot.json").read_text())
+        prepare_site(release)
+        check_settings(
+            release, manifest["environment"], (release / ".local/vm").exists()
+        )
         images = manifest["images"]
         if (release / "images.tar").exists():
             sp.run(

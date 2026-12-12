@@ -1,8 +1,29 @@
+import { execFileSync } from 'node:child_process'
 import { chromium, expect } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const [mode, origin, file] = process.argv.slice(2)
+// The stopped recording has no pending receipt or outbox. Compare its durable
+// checkpoint, excluding the source epoch which must change on process restart.
+function edgeCheckpoint(rid) {
+  const script = `
+import json, sqlite3, sys
+db = sqlite3.connect("file:/data/edge.sqlite?mode=ro", uri=True)
+rid = (sys.argv[1],)
+for table in ("queue","inflight","loss"):
+    assert not db.execute("SELECT 1 FROM " + table + " WHERE run_id=?", rid).fetchone()
+state, = db.execute("SELECT checkpoint FROM runs WHERE id=?", rid).fetchone()
+data = json.loads(state)
+assert not data.get("receipt")
+assert data["run"]["state"] == "aborted" and data["run"]["control_version"] == 2
+print(state)
+`
+  const container = mode === 'before' ? 'terrain-delivery-edge-1' : 'terrain-restore-ci-edge-1'
+  return createHash('sha256')
+    .update(execFileSync('docker', ['exec', '-i', container, 'python', '-', rid], { input: script }))
+    .digest('hex')
+}
 assert(['before', 'after'].includes(mode) && /^http:\/\/127\.0\.0\.1:\d+$/.test(origin) && file)
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' })
 try {
@@ -43,7 +64,31 @@ try {
     await expect
       .poll(async () => (await api(path + '/findings'))[0]?.media[0]?.status, { timeout: 30000 })
       .toBe('ready')
+    // Resolve the observation before the snapshot. Otherwise a legitimate
+    // expiration while the service is offline changes the recording on restart.
+    const [item] = await api(path + '/decisions')
+    assert.equal(item.state, 'open')
+    const deferred = await api(path + '/decisions/' + item.finding_id, {
+      choice: 'defer',
+      version: item.version,
+      actor: 'operator',
+      rationale: 'Inspect the obstruction after the recovery exercise',
+      expected_version: 1,
+      session_epoch: 0,
+      expires_at: new Date(Date.now() + 25000).toISOString(),
+      idempotency_key: randomUUID(),
+    })
+    assert.equal(deferred.state, 'deferred')
     await command('abort', 1)
+    await expect
+      .poll(
+        async () =>
+          (await api(path + '/findings')).every(
+            (finding) => finding.media.length && finding.media.every((media) => media.status === 'ready'),
+          ),
+        { timeout: 30000 },
+      )
+      .toBe(true)
     await page.waitForTimeout(3000)
   } else assert.equal((await api(path + '/commands', start)).status, 'applied')
   const run = await api(path)
@@ -75,6 +120,7 @@ try {
     mid,
     rid,
     start,
+    ...(process.env.DRILL_HOST === 'github-hosted' && { checkpoint: edgeCheckpoint(rid) }),
     cursor: events.length,
     events: sha(JSON.stringify(events)),
     summary: sha(JSON.stringify(summary)),
@@ -102,6 +148,7 @@ try {
   console.log({
     mode,
     cursor: proof.cursor,
+    checkpoint: proof.checkpoint,
     events: proof.events,
     summary: proof.summary,
     images,

@@ -137,7 +137,7 @@ try {
   async function backfillCount(rid) {
     const high = (await api('runs/' + rid + '/snapshot')).revision
     let count = 0,
-      after = 0
+      after = interrupted.committed
     while (after < high) {
       const batch = await api('runs/' + rid + '/events?after=' + after + '&limit=500&revision=' + high)
       assert.ok(batch.cursor > after)

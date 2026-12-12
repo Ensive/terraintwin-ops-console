@@ -28,7 +28,7 @@ INSERT INTO event(run_id,cursor,event_id,source_id,source_epoch,source_sequence,
  'sim_time_ms',t,'type','pose','asset_id',asset,'captured_at',ts,
  'payload',jsonb_build_object('position',jsonb_build_array(-122.42+0.002*cos(n/800.0),
  45.55+0.001*sin(n/800.0)+0.0004*(n%2)),'position_source','gnss','measurement_time_ms',t,
- 'agl_m',26*(n%2),'origin_height_m',26*(n%2),'heading_deg',n%360,'speed_mps',5,
+ 'agl_m',26*(1-n%2),'origin_height_m',26*(1-n%2),'heading_deg',n%360,'speed_mps',5,
  'battery_pct',80,'uncertainty_m',1.5)) FROM samples;
 COMMIT;`
 execFileSync('docker', [...compose, 'exec', '-T', 'db', 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'terrain'], {
