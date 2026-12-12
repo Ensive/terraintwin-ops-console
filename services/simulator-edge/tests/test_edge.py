@@ -39,9 +39,7 @@ def test_shared_frame_altitudes_and_heading(site):
         270,
     ]
     assert site.surface(-600, -420) == site.heights[0][0]
-    assert site.surface(-595, -415) == pytest.approx(
-        (site.heights[0][1] + site.heights[1][0]) / 2
-    )
+    assert site.surface(-595, -415) == pytest.approx((site.heights[0][1] + site.heights[1][0]) / 2)
     state = initial(config(site))
     events = step(state, site, Track(site.spec["route"], site.origin))
     for kind, asset, payload in events:
@@ -49,9 +47,7 @@ def test_shared_frame_altitudes_and_heading(site):
             continue
         ground = site.surface(*to_local(payload["position"], site.origin))
         assert payload["agl_m"] == (26 if asset == "uav-01" else 0)
-        assert payload["origin_height_m"] == pytest.approx(
-            ground + payload["agl_m"], abs=0.001
-        )
+        assert payload["origin_height_m"] == pytest.approx(ground + payload["agl_m"], abs=0.001)
 
 
 def test_deterministic_route_finds_all_inspections_and_stops(site):
@@ -64,9 +60,7 @@ def test_deterministic_route_finds_all_inspections_and_stops(site):
         for _ in range(5000):
             events = step(state, site, track)
             findings.extend(
-                (state["time"], obj["fixture"])
-                for kind, _, obj in events
-                if kind == "observation"
+                (state["time"], obj["fixture"]) for kind, _, obj in events if kind == "observation"
             )
             if state["complete"]:
                 break
@@ -93,16 +87,12 @@ def test_hold_degraded_and_outage_are_independent(site):
         events = step(state, site, track)
     poses = [payload for kind, _, payload in events if kind == "pose"]
     assert len(poses) == 2 and all(p["position_source"] == "last_known" for p in poses)
-    assert all(
-        p["measurement_time_ms"] == 100 and p["uncertainty_m"] > 10 for p in poses
-    )
+    assert all(p["measurement_time_ms"] == 100 and p["uncertainty_m"] > 10 for p in poses)
     assert state["last_fix"] == previous and state["truth"] != was
     run["scenario_flags"] = {"gnss_degraded": False, "link_down": True}
     events = step(state, site, track)
     assert ("link_state", None, {"connected": False}) in events
-    assert all(
-        p["position_source"] == "gnss" for kind, _, p in events if kind == "pose"
-    )
+    assert all(p["position_source"] == "gnss" for kind, _, p in events if kind == "pose")
     run["state"] = "returning"
     for _ in range(100):
         step(state, site, track)
@@ -134,10 +124,7 @@ def test_restart_preserves_run_time_pose_and_inflight_exactly(tmp_path, site):
     assert spool.batch(rid) == inflight
     spool.tick(rid, site)
     state = spool.runs()[0]
-    assert (
-        state["time"] == old["time"] + 50
-        and state["distance"]["uav-01"] > old["distance"]["uav-01"]
-    )
+    assert state["time"] == old["time"] + 50 and state["distance"]["uav-01"] > old["distance"]["uav-01"]
     before = spool.count(rid)
     spool.ack(rid, inflight, [inflight[-1]["event_id"], "spurious-id"], 0)
     assert spool.count(rid) == before - 1
@@ -147,9 +134,7 @@ def test_restart_preserves_run_time_pose_and_inflight_exactly(tmp_path, site):
     new = [e for e in remaining if e["sim_time_ms"] > old["time"]]
     assert new and all(e["source_epoch"] != inflight[0]["source_epoch"] for e in new)
     assert min(e["source_sequence"] for e in new) == 1
-    assert len({e["event_id"] for e in inflight + remaining}) == len(
-        inflight + remaining
-    )
+    assert len({e["event_id"] for e in inflight + remaining}) == len(inflight + remaining)
     spool.close()
 
 
@@ -244,9 +229,7 @@ def test_command_confirmation_after_terminal_restart(tmp_path, site):
         "state": "aborted",
         "control_version": 2,
         "delivery_command_id": "abort-cmd",
-        "delivery_expires_at": (
-            datetime.now(timezone.utc) + timedelta(seconds=5)
-        ).isoformat(),
+        "delivery_expires_at": (datetime.now(timezone.utc) + timedelta(seconds=5)).isoformat(),
     }
     receipt = spool.apply_offer(offer)
     assert receipt == {
@@ -278,15 +261,11 @@ def test_expired_or_conflicting_offer_never_changes_local_motion(tmp_path, site)
         "state": "holding",
         "control_version": 2,
         "delivery_command_id": "hold-cmd",
-        "delivery_expires_at": (
-            datetime.now(timezone.utc) - timedelta(seconds=1)
-        ).isoformat(),
+        "delivery_expires_at": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
     }
     assert spool.apply_offer(offer) is None
     offer.update(
-        delivery_expires_at=(
-            datetime.now(timezone.utc) + timedelta(seconds=2)
-        ).isoformat(),
+        delivery_expires_at=(datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat(),
         control_version=5,
     )
     assert spool.apply_offer(offer) is None
@@ -317,16 +296,12 @@ def test_real_sqlite_page_limit_preserves_last_committed_tick(tmp_path, site):
     spool.close()
 
 
-def test_guest_expiry_keeps_outbox_until_confirmed_retirement(
-    site, tmp_path, monkeypatch
-):
+def test_guest_expiry_keeps_outbox_until_confirmed_retirement(site, tmp_path, monkeypatch):
     from main import control_run
     import main
 
     retirements = []
-    monkeypatch.setattr(
-        main, "log_event", lambda event, **fields: retirements.append((event, fields))
-    )
+    monkeypatch.setattr(main, "log_event", lambda event, **fields: retirements.append((event, fields)))
 
     spool = Spool(tmp_path / "edge.sqlite")
     run = config(site)
@@ -358,14 +333,49 @@ def test_guest_expiry_keeps_outbox_until_confirmed_retirement(
     assert not spool.runs() and not spool.batch(run["id"])
     event, fields = retirements[-1]
     assert event == "expired_guest_recording_removed"
-    assert (
-        fields["pending_receipt"] == receipt
-        and fields["unacknowledged_events"] == count
-    )
+    assert fields["pending_receipt"] == receipt and fields["unacknowledged_events"] == count
     # A late upload acknowledgement racing deletion is harmless.
     spool.ack(run["id"], [], [], 0)
     run["config"]["guest_expires_at"] = "2001-01-01T00:00:00+00:00"
     spool.discover(run)
     spool.tick(run["id"], site)
     assert spool.count(run["id"]) == 0 and spool.runs()[0]["time"] == 0
+    spool.close()
+
+
+def test_execution_rejects_delayed_return_and_replays_negative_receipt(tmp_path, site):
+    from datetime import datetime, timezone, timedelta
+
+    path = tmp_path / "degraded.sqlite"
+    spool = Spool(path)
+    run = config(site, scenario="gnss_degradation")
+    rid = run["id"]
+    spool.discover(run)
+    for _ in range(159):
+        spool.tick(rid, site)
+    assert spool.runs()[0]["last_quality"] == "nominal"
+    offer = dict(
+        run,
+        delivery_action="return_home",
+        state="returning",
+        delivery_command_id="delayed",
+        control_version=2,
+        delivery_expires_at=(datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat(),
+    )
+    for _ in range(62):
+        spool.tick(rid, site)
+    receipt = spool.apply_offer(offer)
+    assert receipt["status"] == "rejected" and "GNSS" in receipt["reason"]
+    assert receipt["applied_sim_time_ms"] == 11050
+    spool.close()
+    spool = Spool(path)
+    assert spool.apply_offer(offer) == receipt
+    state = spool.runs()[0]
+    assert state["run"]["state"] == "running" and state["run"]["control_version"] == 1
+    assert state["time"] - state["last_fix"]["ugv-01"]["time"] == 3100
+    spool.confirm_receipt(rid, receipt)
+    expired = spool.apply_offer(
+        dict(offer, delivery_command_id="late", delivery_expires_at="2000-01-01T00:00:00Z")
+    )
+    assert expired["status"] == "expired"
     spool.close()

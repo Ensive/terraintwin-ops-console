@@ -54,21 +54,22 @@ def links(row):
     )
 
 
-def findings(db, rid):
+def findings(db, rid, revision=None):
     result = rows(
         db,
         """SELECT f.id,f.title,f.description,f.asset_id,f.sim_time_ms,f.status,
             e.body->>'captured_at' captured_at,e.source_id,e.source_epoch,e.received_at,
             jsonb_build_array(ST_X(f.location),ST_Y(f.location)) position
-            FROM finding f JOIN event e ON e.event_id=f.id WHERE f.run_id=:rid ORDER BY f.sim_time_ms,f.id""",
+            FROM finding f JOIN event e ON e.event_id=f.id WHERE f.run_id=:rid AND e.cursor<=:high ORDER BY f.sim_time_ms,f.id""",
         rid=rid,
+        high=revision if revision is not None else 2**63 - 1,
     )
     for record in result:
         record.update(
             provenance={
                 "ros2": "ROS 2 source observation",
                 "gazebo": "Gazebo observation received through ROS 2",
-            }.get(record["source_id"], "Synthetic Riverside Bridge scenario observation"),
+            }.get(record["source_id"], "Synthetic simulator observation"),
             media=[
                 links(m)
                 for m in rows(db, "SELECT * FROM media WHERE finding_id=:fid ORDER BY id", fid=record["id"])
@@ -136,7 +137,7 @@ def upload(db, fid, ident, file, idem):
         mime=mime,
         trace=correlation.get(),
     )
-    audit(db, ident.role, fid, "media.upload", media_id)
+    audit(db, ident.actor, fid, "media.upload", media_id)
     return links(record)
 
 

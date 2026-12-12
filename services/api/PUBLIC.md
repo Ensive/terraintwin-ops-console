@@ -1,6 +1,6 @@
 # Anonymous simulator sessions
 
-Set `DEMO_MODE=public`, one exact HTTPS `ALLOWED_ORIGINS` value, and different random `SESSION_SECRET` and `EDGE_TOKEN` values of at least 32 characters. Generated deployment secrets belong on the VM. Terminate TLS at the same origin that serves the application, keep the API and object store private, and block external `/api/edge/*` access at the gateway. Public mode authorizes only the private deterministic source. Apply Alembic revision 0006 before startup.
+Set `DEMO_MODE=public`, one exact HTTPS `ALLOWED_ORIGINS` value, and different random `SESSION_SECRET` and `EDGE_TOKEN` values of at least 32 characters. Generated deployment secrets belong on the VM. Terminate TLS at the same origin that serves the application, keep the API and object store private, and block external `/api/edge/*` access at the gateway. Public mode authorizes only the private deterministic source. Apply Alembic head before startup. Dedicated [team mode](TEAM.md) uses separate settings, membership and retention.
 
 A visitor receives a private copy of Riverside Bridge with one ready run. Its signed, Secure, HttpOnly, SameSite=Strict cookie expires 30 minutes after creation. Posting the same operator session resumes it. Browsers must supply the configured Origin for writes and WebSockets. The public API scopes all application reads and writes to the signed workspace. Every visitor has operator permissions within that workspace. Local role selection and robotics captures belong to the local deployment mode.
 
@@ -15,7 +15,7 @@ A visitor receives a private copy of Riverside Bridge with one ready run. Its si
 
 These capacity limits suit a small public portfolio VM. Clearing cookies uses a new workspace allocation. A missing gateway address shares one network bucket. Watch capacity responses and worker retirement logs. Browser-side saved history, exports and downloads have their own retention. Operators should keep bounded container logs and disk space alerts. During an extended storage failure, restore the private service or use a project-scoped reset if discarding the demo data is appropriate.
 
-## Network accounting and migration
+## Network accounting and historical migration from 0005 to 0006
 
 The API keeps short-lived request budgets in process memory with at most 4,096 keys per address table. The least recently used entry gives way at capacity; new requests incrementally discard idle buckets. Restarting resets those short-term request budgets. For new workspace admission, Postgres stores a domain-separated HMAC of the normalized network address using the installation’s session-signing secret. Only the private gateway supplies that address. The digest stays in the internal quota row, counts allocations in their rolling window, and is deleted with the workspace by the retention worker. If retirement stalls, the sixteen-retained-workspace limit still applies. Resume, writes and data access continue to use session identity.
 

@@ -12,15 +12,11 @@ import http.client
 from urllib.parse import urlsplit
 from pathlib import Path
 
-from simulation import Site, STEP_MS
+from simulation import run_site, STEP_MS
 from spool import Spool
 
 log = logging.getLogger("edge")
-BASE = (
-    Path(__file__).resolve().parents[2]
-    if len(Path(__file__).resolve().parents) > 2
-    else Path("/app")
-)
+BASE = Path(__file__).resolve().parents[2] if len(Path(__file__).resolve().parents) > 2 else Path("/app")
 SITE_DIR = Path(os.environ.get("SITE_DIR", BASE / "apps/operator-ui/public/site"))
 DB = Path(os.getenv("EDGE_DB", "/data/edge.sqlite"))
 LIMIT = int(os.getenv("EDGE_CAPACITY", "4096"))
@@ -34,11 +30,7 @@ class Transport:
 
     def __init__(self, url):
         parsed = urlsplit(url)
-        connection = (
-            http.client.HTTPSConnection
-            if parsed.scheme == "https"
-            else http.client.HTTPConnection
-        )
+        connection = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
         self.client = connection(parsed.hostname, parsed.port, timeout=4)
         self.prefix = parsed.path.rstrip("/") + "/api"
 
@@ -94,11 +86,7 @@ def control_run(spool, request, state, known):
     run = state["run"]
     rid = run["id"]
     expiry = run["config"].get("guest_expires_at")
-    if (
-        known is None
-        and expiry
-        and datetime.fromisoformat(expiry) <= datetime.now(timezone.utc)
-    ):
+    if known is None and expiry and datetime.fromisoformat(expiry) <= datetime.now(timezone.utc):
         # A disconnected executor keeps its outbox until the API confirms the workspace is gone.
         retained = request(f"/edge/{rid}/retention")
         if retained.get("retained") is False:
@@ -110,9 +98,7 @@ def control_run(spool, request, state, known):
         phase, link_down = trigger
         run = request(f"/edge/{rid}/scenario", {"link_down": link_down})
         spool.discover(run, scheduled_phase=phase)
-        log_event(
-            "local_scenario", run_id=rid, sim_time_ms=state["time"], link_down=link_down
-        )
+        log_event("local_scenario", run_id=rid, sim_time_ms=state["time"], link_down=link_down)
     if run["scenario_flags"]["link_down"]:
         return
     receipt = state.get("receipt")
@@ -127,9 +113,7 @@ def control_run(spool, request, state, known):
         or known.get("pending_control", True)
         or known["control_version"] != run["control_version"]
     ):
-        offer = request(
-            f"/edge/{rid}/control", {"local_control_version": run["control_version"]}
-        )
+        offer = request(f"/edge/{rid}/control", {"local_control_version": run["control_version"]})
         if offer.get("delivery_command_id"):
             receipt = spool.apply_offer(offer)
             if receipt:
@@ -155,6 +139,7 @@ def controls():
     spool = Spool(DB, LIMIT)
     transport = Transport(API)
     prune_at = 0
+    next_report = 0
     backoff = 0.25
     try:
         while not closing.is_set():
@@ -166,14 +151,20 @@ def controls():
                 if time.monotonic() >= prune_at:
                     spool.prune()
                     prune_at = time.monotonic() + 60
+                report_due = time.monotonic() >= next_report
+                if report_due:
+                    next_report = time.monotonic() + 1
                 for state in spool.runs():
                     rid = state["run"]["id"]
                     try:
-                        control_run(
-                            spool, transport.request, state, discovered.get(rid)
-                        )
+                        known = discovered.get(rid)
+                        if report_due and known and state["samples"] and state["run"]["state"] == "ready":
+                            # An idle device checks in without extending recording history.
+                            known = dict(known, pending_control=True)
+                        control_run(spool, transport.request, state, known)
                     except NETWORK_ERRORS as err:
                         log_event("control_retry", run_id=rid, error=str(err))
+                Path("/tmp/terrain-discovery").touch()
                 backoff = 0.25
             except NETWORK_ERRORS as err:
                 log_event("discovery_retry", error=str(err), retry_seconds=backoff)
@@ -230,6 +221,9 @@ def uplink():
                 except NETWORK_ERRORS as err:
                     log_event("upload_retry", run_id=rid, error=str(err))
                     retry_at[rid] = time.monotonic() + 0.5
+            progress = Path("/tmp/terrain-uplink")
+            if not progress.exists() or time.time() - progress.stat().st_mtime >= 1:
+                progress.touch()
             closing.wait(0.001 if backlog else 0.05)
     finally:
         transport.client.close()
@@ -242,7 +236,7 @@ def run():
     if not 16 <= LIMIT <= 65536:
         raise SystemExit("EDGE_CAPACITY must be 16 to 65536")
     DB.parent.mkdir(parents=True, exist_ok=True)
-    site = Site(SITE_DIR)
+    unavailable = set()
     spool = Spool(DB, LIMIT)
     spool.new_process_epoch()
     workers = [
@@ -263,14 +257,21 @@ def run():
                 del spool.tracks[old]
             for state in states:
                 rid = state["run"]["id"]
-                if (
-                    state["run"]["state"] in ("completed", "aborted", "ready")
-                    and state["samples"]
-                ):
-                    if not spool.db.execute(
-                        "SELECT 1 FROM loss WHERE run_id=?", (rid,)
-                    ).fetchone():
+                if state["run"]["state"] in ("completed", "aborted", "ready") and state["samples"]:
+                    if not spool.db.execute("SELECT 1 FROM loss WHERE run_id=?", (rid,)).fetchone():
                         continue
+                try:
+                    site = run_site(SITE_DIR, state["run"]["config"])
+                except (OSError, KeyError, ValueError):
+                    if rid not in unavailable:
+                        log_event(
+                            "restore_site_pack",
+                            run_id=rid,
+                            version=state["run"]["config"].get("terrain_version"),
+                        )
+                        unavailable.add(rid)
+                    continue
+                unavailable.discard(rid)
                 spool.tick(rid, site)
             if time.monotonic() >= next_heartbeat:
                 now = time.monotonic()
@@ -299,6 +300,10 @@ def health():
         row = db.execute("SELECT tick FROM heartbeat WHERE singleton=1").fetchone()
         if not row or not 0 <= time.monotonic() - row[0] < 8:
             raise SystemExit("Simulator heartbeat is stale")
+    for loop in ("discovery", "uplink"):
+        progress = Path("/tmp/terrain-" + loop)
+        if not progress.exists() or not 0 <= time.time() - progress.stat().st_mtime < 45:
+            raise SystemExit(f"Simulator {loop} stalled. Check edge retry logs and API connectivity.")
     print("Edge simulator running")
 
 
@@ -310,9 +315,7 @@ def debug():
         for (record,) in db.execute("SELECT checkpoint FROM runs"):
             state = json.loads(record)
             rid = state["run"]["id"]
-            outbox = db.execute(
-                "SELECT COUNT(*) FROM queue WHERE run_id=?", (rid,)
-            ).fetchone()[0]
+            outbox = db.execute("SELECT COUNT(*) FROM queue WHERE run_id=?", (rid,)).fetchone()[0]
             print(
                 json.dumps(
                     {
@@ -322,10 +325,7 @@ def debug():
                         "truth": state["truth"],
                         "last_reported": state["last_fix"],
                         "buffered": outbox,
-                        **{
-                            k: state[k]
-                            for k in ("generated", "committed", "duplicates", "lost")
-                        },
+                        **{k: state[k] for k in ("generated", "committed", "duplicates", "lost")},
                     },
                     indent=2,
                 )
@@ -334,9 +334,7 @@ def debug():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "action", nargs="?", choices=("run", "debug", "health"), default="run"
-    )
+    parser.add_argument("action", nargs="?", choices=("run", "debug", "health"), default="run")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if args.action == "health":

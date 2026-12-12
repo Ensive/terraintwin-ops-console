@@ -70,7 +70,7 @@ class Transition(Model):
 
 class CommandEvent(Model):
     command_id: Id
-    action: Action
+    action: Action | Literal["repeat_capture"]
     status: Literal["requested", "accepted", "applied", "rejected", "expired"]
     reason: str
 
@@ -159,6 +159,7 @@ class Batch(Model):
 
 
 class CommandRequest(Model):
+    actor: Id = "operator"
     session_epoch: Clock = 0
     action: Action
     expected_version: Clock
@@ -174,10 +175,13 @@ class Plan(Model):
 
 
 class NewRun(Model):
+    expected_revision: Annotated[int, Field(gt=0)] | None = None
     source_mode: SourceMode = "deterministic"
 
 
 class NewMission(Model):
+    site_id: Id = "riverside-bridge"
+    terrain_version: Id = "riverside-v1"
     name: Annotated[str, Field(min_length=1, max_length=100)]
     route: Annotated[list[Position], Field(min_length=2, max_length=128)] | None = None
     scenario: Scenario = "nominal"
@@ -213,3 +217,23 @@ class Receipt(Model):
     applied_sim_time_ms: Clock | None = None
     command_id: Id
     control_version: Clock
+
+    capture_id: Id | None = None
+    status: Literal["applied", "rejected", "expired"] = "applied"
+    reason: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+
+
+class DecisionChoice(Model):
+    choice: Literal["repeat", "defer", "close"]
+    version: Clock
+    actor: Id
+    rationale: Annotated[str, Field(min_length=1, max_length=500)]
+    expected_version: Clock
+    session_epoch: Clock
+    expires_at: AwareDatetime
+    idempotency_key: Id
+
+
+class RepeatRequest(CommandRequest):
+    action: Literal["repeat_capture"] = "repeat_capture"
+    finding_id: Id

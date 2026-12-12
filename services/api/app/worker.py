@@ -4,9 +4,9 @@ from sqlalchemy.exc import OperationalError
 from PIL import Image, UnidentifiedImageError
 from botocore.exceptions import BotoCoreError, ClientError
 
-from .db import engine, query, rows, SITE_DIR, log, correlation
+from .db import engine, query, rows, log, correlation
 from .commands import expire_undelivered
-from . import guests, security
+from . import packs, guests, security, worker_health
 from .media import BUCKET, MAX_BYTES, storage
 
 
@@ -23,7 +23,7 @@ def process_job():
         start = time.monotonic()
         try:
             if rec["fixture"]:
-                data = (SITE_DIR / (rec["fixture"] + ".jpg")).read_bytes()
+                data = packs.fixture(db, rec)
                 storage().put_object(Bucket=BUCKET, Key=rec["input_key"], Body=data, ContentType="image/jpeg")
             with storage().get_object(Bucket=BUCKET, Key=rec["input_key"])["Body"] as stream:
                 raw = stream.read(MAX_BYTES + 1)
@@ -93,7 +93,9 @@ if __name__ == "__main__":
                         guests.retire_expired(db)
                 except (BotoCoreError, ClientError) as error:
                     log("guest.retirement_retry", error=type(error).__name__)
-            if not process_job():
+            processed = process_job()
+            worker_health.progress()
+            if not processed:
                 time.sleep(0.5)
         except OperationalError as error:
             log("media.database_unavailable", error=type(error).__name__)

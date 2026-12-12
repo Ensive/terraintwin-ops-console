@@ -2,9 +2,11 @@ from datetime import timedelta
 from fastapi import HTTPException
 from .db import now, uid, query, rows, audit, encode, correlation, log
 from .events import emit, get_run, source_mode
-from .security import live_session
+from .security import live_session, valid_for_delivery
+from . import decisions
 
 TRANSITIONS = {
+    "repeat_capture": {"running": "running", "holding": "holding"},
     "start": {"ready": "running"},
     "hold": {"running": "holding", "returning": "holding"},
     "resume": {"holding": "running"},
@@ -23,7 +25,9 @@ def outcome(db, run, command, status, reason, sim_time_ms=None):
     )
     payload = dict(command_id=command["id"], action=command["action"], status=status, reason=reason)
     emit(db, run, "command_lifecycle", payload, sim_time_ms)
-    audit(db, command["actor"], run["id"], command["action"], status)
+    audit(db, command["actor"], run["id"], command["action"], f"{status} · {reason} · {command['id']}")
+    if command["action"] == "repeat_capture":
+        decisions.command_outcome(db, run, command, status, reason, sim_time_ms)
     log(
         "command." + status,
         run_id=run["id"],
@@ -46,11 +50,15 @@ def decision(db, run, action, version, expiry):
         return "rejected", "Stale control version"
     if run["state"] not in TRANSITIONS[action]:
         return "rejected", f"Cannot {action} from {run['state']}"
+    if action == "repeat_capture":
+        last = run["last_report_at"]
+        if not last or now() - last >= timedelta(seconds=5):
+            return "rejected", "Device report stale or unavailable"
     if action == "return_home":
         fresh = query(
             db,
             """SELECT count(*) FROM (SELECT DISTINCT ON(asset_id) body,received_at,backfilled FROM event
-             WHERE run_id=:rid AND type='pose' ORDER BY asset_id,sim_time_ms DESC,cursor DESC) p
+             WHERE run_id=:rid AND type='pose' AND asset_id IN ('uav-01','ugv-01') ORDER BY asset_id,sim_time_ms DESC,cursor DESC) p
              WHERE NOT backfilled AND body->'payload'->>'position_source'='gnss' AND received_at>now()-interval '3 seconds'
              AND :tm-(body->'payload'->>'measurement_time_ms')::bigint < 3000""",
             rid=run["id"],
@@ -63,11 +71,15 @@ def decision(db, run, action, version, expiry):
 
 def submit(db, run, identity, req):
     session = live_session(db, identity)
-    context = dict(rid=run["id"], actor=identity.role, key=req.idempotency_key)
+    if req.actor != identity.actor:
+        raise HTTPException(403, "Command actor does not match the authenticated session")
+    context = dict(rid=run["id"], actor=identity.actor, key=req.idempotency_key)
     old = rows(
         db, "SELECT * FROM command WHERE run_id=:rid AND actor=:actor AND idempotency_key=:key", **context
     )
     body = req.model_dump(mode="json")
+    if old and "actor" not in old[0]["request"]:
+        body.pop("actor")  # Prior local commands bound actor through their unique key.
     if old:
         if old[0]["request"] != body:
             raise HTTPException(409, "Idempotency key already used with different command data")
@@ -113,9 +125,9 @@ def settle(db, run, poll=None):
             # Only the single durable edge executor can establish that a previous offer never ran.
             break
         status, reason = decision(db, run, cmd["action"], cmd["expected_version"], cmd["expires_at"])
-        if (
-            status == "accepted"
-            and not query(
+        if status == "accepted" and (
+            not valid_for_delivery(db, cmd["session_id"])
+            or not query(
                 db,
                 """SELECT 1 FROM browser_session WHERE id=:sid AND mode='live'
              AND epoch=:epoch AND expires_at>now() FOR SHARE""",
@@ -141,6 +153,7 @@ def settle(db, run, poll=None):
                 "state": TRANSITIONS[cmd["action"]][run["state"]],
                 "control_version": version,
                 "delivery_command_id": cmd["id"],
+                "delivery_action": cmd["action"],
                 "delivery_expires_at": cmd["expires_at"],
             }
     return {**get_run(db, run["id"]), "delivery_command_id": None}
@@ -148,6 +161,7 @@ def settle(db, run, poll=None):
 
 def expire_undelivered(db):
     """Expire outstanding requests even while the simulator is offline or the UI closed."""
+    decisions.expire(db)
     runs = rows(
         db,
         """SELECT r.id FROM run r WHERE EXISTS
@@ -174,10 +188,22 @@ def acknowledge(db, run, receipt):
     if not cmd or cmd[0]["delivery_version"] != receipt.control_version:
         raise HTTPException(409, "Unknown simulator delivery")
     cmd = cmd[0]
-    if cmd["status"] == "applied":
+    if cmd["status"] in ("applied", "rejected", "expired"):
         return run
     if cmd["status"] != "accepted" or receipt.control_version != run["control_version"] + 1:
         raise HTTPException(409, "Receipt does not match outstanding delivery")
+    if receipt.status != "applied":
+        outcome(
+            db,
+            run,
+            cmd,
+            receipt.status,
+            receipt.reason or "Simulator declined execution",
+            receipt.applied_sim_time_ms,
+        )
+        return run
+    if cmd["action"] == "repeat_capture":
+        decisions.capture(db, run, cmd, receipt)
     state = TRANSITIONS[cmd["action"]][run["state"]]
     transition(db, run, state, f"Simulator checkpointed {cmd['action']}", receipt.applied_sim_time_ms)
     outcome(db, run, cmd, "applied", "Confirmed by durable simulator checkpoint", receipt.applied_sim_time_ms)

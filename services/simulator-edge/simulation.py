@@ -1,6 +1,8 @@
 """Fixed-step civilian inspection simulation. Truth never enters the pose envelope."""
 
 import bisect
+import hashlib
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
@@ -19,6 +21,35 @@ class Site:
 
     def surface(self, e, n):
         return terrain_height(e, n, self.spec["grid"], self.heights)
+
+
+@lru_cache(maxsize=16)
+def installed_site(root, site_id, version, frozen_hashes):
+    manifest = json.loads((root / "packs.json").read_text())
+    entry = manifest.get(version)
+    if (
+        not entry
+        or entry["id"] != site_id
+        or (frozen_hashes and dict(frozen_hashes) != entry["files"])
+    ):
+        raise ValueError(f"Restore site pack {site_id}/{version}")
+    folder = root if version == "riverside-v1" else root / site_id / version
+    for filename, digest in entry["files"].items():
+        if hashlib.sha256((folder / filename).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Replace corrupt pack {site_id}/{version}")
+    resolved = Site(folder)
+    if (resolved.spec["id"], resolved.spec["version"]) != (site_id, version):
+        raise ValueError("Site manifest mismatch")
+    return resolved
+
+
+def run_site(root, config):
+    return installed_site(
+        root,
+        config.get("site_id", "riverside-bridge"),
+        config.get("terrain_version", "riverside-v1"),
+        tuple(sorted(config.get("site_hashes", {}).items())),
+    )
 
 
 class Track:

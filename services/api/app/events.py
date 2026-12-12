@@ -2,6 +2,7 @@ from datetime import datetime
 from fastapi import HTTPException
 from .db import encode, query, one, rows, uid, now, correlation
 from .contracts import event_adapter
+from . import packs
 
 
 def get_run(db, rid, workspace=None, lock=False):
@@ -33,6 +34,9 @@ def simulator_only(run):
 
 
 def new_run(db, config, rid=None, source="deterministic"):
+    if config["terrain_version"] != packs.LEGACY and source != "deterministic":
+        raise HTTPException(409, "External capture requires the Riverside fixture")
+    config = packs.freeze(config)
     rid = rid or uid()
     inserted = query(
         db,
@@ -173,14 +177,14 @@ def flush(db, run):
     )
 
 
-def emit(db, run, event_type, payload, sim_time_ms=None):
+def emit(db, run, event_type, payload, sim_time_ms=None, *, asset_id=None, event_id=None):
     clock = run["sim_time_ms"] if sim_time_ms is None else sim_time_ms
     event = dict(
         schema_version=1,
-        event_id=uid(),
+        event_id=event_id or uid(),
         mission_id=run["mission_id"],
         run_id=run["id"],
-        asset_id=None,
+        asset_id=asset_id,
         source_id="authority",
         source_epoch=run["id"],
         source_sequence=run["cursor"] + 1,

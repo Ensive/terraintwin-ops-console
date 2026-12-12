@@ -45,17 +45,11 @@ class Spool:
             raise
 
     def new_process_epoch(self):
-        self.atomic(
-            lambda: self.db.execute(
-                "UPDATE runs SET epoch=?,seq=0", (str(uuid.uuid4()),)
-            )
-        )
+        self.atomic(lambda: self.db.execute("UPDATE runs SET epoch=?,seq=0", (str(uuid.uuid4()),)))
 
     def discover(self, run, apply_control=False, scheduled_phase=None):
         def update():
-            row = self.db.execute(
-                "SELECT checkpoint FROM runs WHERE id=?", (run["id"],)
-            ).fetchone()
+            row = self.db.execute("SELECT checkpoint FROM runs WHERE id=?", (run["id"],)).fetchone()
             if row:
                 state = json.loads(row[0])
                 # Scenario switches are local lab controls. A remote command requires control polling.
@@ -63,17 +57,12 @@ class Spool:
                 if scheduled_phase is not None:
                     state["scheduled_phase"] = scheduled_phase
                 before["scenario_flags"] = run["scenario_flags"]
-                if (
-                    apply_control
-                    and run["control_version"] >= before["control_version"]
-                ):
+                if apply_control and run["control_version"] >= before["control_version"]:
                     before["state"] = run["state"]
                     before["control_version"] = run["control_version"]
                 encoded = json.dumps(state)
                 if encoded != row[0]:
-                    self.db.execute(
-                        "UPDATE runs SET checkpoint=? WHERE id=?", (encoded, run["id"])
-                    )
+                    self.db.execute("UPDATE runs SET checkpoint=? WHERE id=?", (encoded, run["id"]))
             else:
                 self.db.execute(
                     "INSERT INTO runs VALUES (?,?,?,0)",
@@ -88,47 +77,81 @@ class Spool:
         cid = offer["delivery_command_id"]
 
         def apply():
-            row = self.db.execute(
-                "SELECT checkpoint FROM runs WHERE id=?", (rid,)
-            ).fetchone()
+            row = self.db.execute("SELECT checkpoint FROM runs WHERE id=?", (rid,)).fetchone()
             state = json.loads(row[0])
             local = state["run"]
             if state.get("receipt"):
                 return state["receipt"]
             expiry = datetime.fromisoformat(offer["delivery_expires_at"])
-            if (
-                expiry <= datetime.now(timezone.utc)
-                or offer["control_version"] != local["control_version"] + 1
-            ):
+            if offer["control_version"] != local["control_version"] + 1:
                 return None
-            if local["scenario_flags"]["link_down"]:
-                return None
-            local["state"] = offer["state"]
-            local["control_version"] = offer["control_version"]
             receipt = {
                 "command_id": cid,
-                "control_version": local["control_version"],
+                "control_version": offer["control_version"],
                 "applied_sim_time_ms": state["time"],
             }
+            action = offer.get("delivery_action")
+            target = offer["state"]
+            current = local["state"]
+            allowed = {
+                "start": {"ready": "running"},
+                "hold": {"running": "holding", "returning": "holding"},
+                "resume": {"holding": "running"},
+                "return_home": {"holding": "returning", "running": "returning"},
+                "abort": {key: "aborted" for key in ("ready", "running", "returning", "holding")},
+                "repeat_capture": {"holding": "holding", "running": "running"},
+            }
+            if action is None:  # pre-upgrade offer
+                if expiry <= datetime.now(timezone.utc):
+                    return None
+                action = next(
+                    (
+                        name
+                        for name, states in allowed.items()
+                        if name != "repeat_capture" and states.get(current) == target
+                    ),
+                    None,
+                )
+            if expiry <= datetime.now(timezone.utc):
+                receipt.update(status="expired", reason="Command expired before simulator checkpoint")
+            elif allowed.get(action, {}).get(current) != target or state["complete"] and action != "abort":
+                receipt.update(status="rejected", reason="Simulator state changed before execution")
+            elif local["scenario_flags"]["link_down"]:
+                receipt.update(status="rejected", reason="Simulator link unavailable at execution")
+            elif action in ("return_home", "repeat_capture") and (
+                local["scenario_flags"].get("gnss_degraded")
+                or state["last_quality"] != "nominal"
+                or any(
+                    asset not in state["last_fix"]
+                    or not 0 <= state["time"] - state["last_fix"][asset]["time"] < 3000
+                    for asset in ("uav-01", "ugv-01")
+                )
+            ):
+                receipt.update(
+                    status="rejected", reason="Fresh GNSS measurements required for both assets at execution"
+                )
+            elif action == "repeat_capture" and "debris" not in state["found"]:
+                receipt.update(status="rejected", reason="No blocked checkpoint in simulator record")
+            else:
+                local["state"] = target
+                local["control_version"] = offer["control_version"]
+                if action == "repeat_capture":
+                    # The fixed camera has a deterministic synthetic frame. Its durable
+                    # receipt materializes one observation in the authority transaction.
+                    receipt["capture_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"terrain/{rid}/{cid}"))
             state["receipt"] = receipt
-            self.db.execute(
-                "UPDATE runs SET checkpoint=? WHERE id=?", (json.dumps(state), rid)
-            )
+            self.db.execute("UPDATE runs SET checkpoint=? WHERE id=?", (json.dumps(state), rid))
             return receipt
 
         return self.atomic(apply)
 
     def confirm_receipt(self, rid, receipt):
         def confirm():
-            row = self.db.execute(
-                "SELECT checkpoint FROM runs WHERE id=?", (rid,)
-            ).fetchone()
+            row = self.db.execute("SELECT checkpoint FROM runs WHERE id=?", (rid,)).fetchone()
             state = json.loads(row[0])
             if state.get("receipt") == receipt:
                 del state["receipt"]
-                self.db.execute(
-                    "UPDATE runs SET checkpoint=? WHERE id=?", (json.dumps(state), rid)
-                )
+                self.db.execute("UPDATE runs SET checkpoint=? WHERE id=?", (json.dumps(state), rid))
 
         self.atomic(confirm)
 
@@ -147,21 +170,15 @@ class Spool:
         """Forget an expired visitor recording only after authoritative retention confirmation."""
 
         def remove():
-            row = self.db.execute(
-                "SELECT checkpoint FROM runs WHERE id=?", (rid,)
-            ).fetchone()
+            row = self.db.execute("SELECT checkpoint FROM runs WHERE id=?", (rid,)).fetchone()
             state = json.loads(row[0])
             expiry = state["run"]["config"].get("guest_expires_at")
-            if not expiry or datetime.fromisoformat(expiry) > datetime.now(
-                timezone.utc
-            ):
+            if not expiry or datetime.fromisoformat(expiry) > datetime.now(timezone.utc):
                 raise ValueError("Only expired visitor recordings can be retired")
             summary = {
                 "unacknowledged_events": self.count(rid),
                 "pending_receipt": state.get("receipt"),
-                "pending_loss": self.db.execute(
-                    "SELECT n FROM loss WHERE run_id=?", (rid,)
-                ).fetchone(),
+                "pending_loss": self.db.execute("SELECT n FROM loss WHERE run_id=?", (rid,)).fetchone(),
             }
             if summary["pending_loss"]:
                 summary["pending_loss"] = summary["pending_loss"][0]
@@ -184,9 +201,7 @@ class Spool:
         )
 
     def count(self, rid):
-        return self.db.execute(
-            "SELECT COUNT(*) FROM queue WHERE run_id=?", (rid,)
-        ).fetchone()[0]
+        return self.db.execute("SELECT COUNT(*) FROM queue WHERE run_id=?", (rid,)).fetchone()[0]
 
     def tick(self, rid, site):
         def generate(state):
@@ -213,11 +228,7 @@ class Spool:
             epoch = state.get("source_epoch", row["epoch"])
             seq = row["seq"] if epoch == row["epoch"] else 0
             event_time = state.get("event_time_ms", state["time"])
-            limit = (
-                min(self.limit, 40)
-                if run["config"]["scenario"] == "overflow"
-                else self.limit
-            )
+            limit = min(self.limit, 40) if run["config"]["scenario"] == "overflow" else self.limit
             count = self.count(rid)
             if events and state["samples"] % 20 == 1:
                 events.append(
@@ -233,14 +244,8 @@ class Spool:
                     )
                 )
             # Spill facts to a compact durable summary; emit the gap once space is available.
-            pending = self.db.execute(
-                "SELECT * FROM loss WHERE run_id=?", (rid,)
-            ).fetchone()
-            if (
-                pending
-                and count + len(events) < limit
-                and not run["scenario_flags"]["link_down"]
-            ):
+            pending = self.db.execute("SELECT * FROM loss WHERE run_id=?", (rid,)).fetchone()
+            if pending and count + len(events) < limit and not run["scenario_flags"]["link_down"]:
                 events.append(
                     (
                         "gap",
@@ -309,9 +314,7 @@ class Spool:
                     start_ms=min(start_ms,excluded.start_ms),end_ms=max(end_ms,excluded.end_ms),n=n+excluded.n""",
                     (rid, start, end, lost),
                 )
-                self.db.executemany(
-                    "DELETE FROM queue WHERE id=?", [(r["id"],) for r in rows]
-                )
+                self.db.executemany("DELETE FROM queue WHERE id=?", [(r["id"],) for r in rows])
                 state["lost"] += len(rows)
             self.db.execute(
                 "UPDATE runs SET checkpoint=?,seq=?,epoch=? WHERE id=?",
@@ -328,9 +331,7 @@ class Spool:
             ).fetchall()
             if not rows:
                 # Reserve at most three quarters of capacity so recording can continue during a slow request.
-                row = self.db.execute(
-                    "SELECT checkpoint FROM runs WHERE id=?", (rid,)
-                ).fetchone()
+                row = self.db.execute("SELECT checkpoint FROM runs WHERE id=?", (rid,)).fetchone()
                 if row is None:
                     return []
                 scenario = json.loads(row[0])["run"]["config"]["scenario"]
@@ -339,9 +340,7 @@ class Spool:
                     "SELECT id,body FROM queue WHERE run_id=? ORDER BY rowid LIMIT ?",
                     (rid, min(limit, max(1, 3 * capacity // 4))),
                 ).fetchall()
-                self.db.executemany(
-                    "INSERT INTO inflight VALUES(?,?)", [(r["id"], rid) for r in rows]
-                )
+                self.db.executemany("INSERT INTO inflight VALUES(?,?)", [(r["id"], rid) for r in rows])
             events = [json.loads(r["body"]) for r in rows]
             return list(reversed(events)) if reorder else events
 
@@ -359,16 +358,12 @@ class Spool:
                 "DELETE FROM inflight WHERE run_id=? AND id=?",
                 [(rid, eid) for eid in ids],
             )
-            row = self.db.execute(
-                "SELECT checkpoint FROM runs WHERE id=?", (rid,)
-            ).fetchone()
+            row = self.db.execute("SELECT checkpoint FROM runs WHERE id=?", (rid,)).fetchone()
             if row is None:
                 return
             state = json.loads(row[0])
             state["committed"] += deleted
             state["duplicates"] += duplicates
-            self.db.execute(
-                "UPDATE runs SET checkpoint=? WHERE id=?", (json.dumps(state), rid)
-            )
+            self.db.execute("UPDATE runs SET checkpoint=? WHERE id=?", (json.dumps(state), rid))
 
         self.atomic(update)
