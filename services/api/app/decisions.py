@@ -153,7 +153,7 @@ def command_outcome(db, run, command, status, reason, clock):
 
 
 def capture(db, run, cmd, receipt):
-    if not receipt.capture_id or receipt.applied_sim_time_ms is None:
+    if not receipt.capture_id or receipt.applied_sim_time_ms is None or receipt.captured_at is None:
         raise HTTPException(409, "Missing simulator capture receipt")
     item = latest(db, run, cmd["request"]["finding_id"])
     detail = item["detail"]
@@ -171,6 +171,7 @@ def capture(db, run, cmd, receipt):
         receipt.applied_sim_time_ms,
         asset_id=detail["asset"],
         event_id=receipt.capture_id,
+        captured_at=receipt.captured_at,
     )
 
 

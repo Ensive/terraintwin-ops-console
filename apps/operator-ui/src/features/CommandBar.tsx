@@ -108,7 +108,9 @@ export function CommandBar({
     commands.data?.find(
       (c) => c.idempotency_key === execute.variables?.idempotency_key && c.actor === actor,
     ) ?? submitted
-  const pending = commands.data?.find((c) => c.status === 'accepted')
+  const pending =
+    commands.data?.find((c) => c.status === 'accepted') ??
+    (command?.status === 'accepted' ? command : undefined)
   const uncertain = execute.isError && !command
   const unavailable = run && channelFailure(run)
   // Command history and the run snapshot refresh independently. Do not offer
@@ -119,13 +121,7 @@ export function CommandBar({
       (c) => c?.status === 'applied' && (c.delivery_version ?? 0) > run.control_version,
     )
   const working =
-    refreshing ||
-    execute.isPending ||
-    Boolean(pending || unavailable) ||
-    command?.status === 'accepted' ||
-    uncertain ||
-    !writable ||
-    !actor
+    refreshing || execute.isPending || Boolean(pending || unavailable) || uncertain || !writable || !actor
   const ended = !run || ['aborted', 'completed'].includes(run.state)
   return (
     <div className="command-wrap">
@@ -202,7 +198,14 @@ export function CommandBar({
           <button onClick={() => execute.reset()}>Dismiss uncertainty</button>
         </>
       ) : pending ? (
-        <CommandFeedback status={pending.status} reason={pending.reason} />
+        <CommandFeedback
+          status={pending.status}
+          reason={
+            Date.parse(pending.expires_at) <= Date.now()
+              ? 'Deadline passed · execution remains unconfirmed'
+              : pending.reason
+          }
+        />
       ) : (
         command && <CommandFeedback status={command.status} reason={command.reason} />
       )}

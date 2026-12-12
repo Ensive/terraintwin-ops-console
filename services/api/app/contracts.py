@@ -219,6 +219,7 @@ class Receipt(Model):
     control_version: Clock
 
     capture_id: Id | None = None
+    captured_at: AwareDatetime | None = None
     status: Literal["applied", "rejected", "expired"] = "applied"
     reason: Annotated[str, Field(min_length=1, max_length=256)] | None = None
 

@@ -44,6 +44,32 @@ for (const [button, state] of [
         await page.keyboard.press('Enter')
         await expect(queue.locator('summary')).toContainText('applied', { timeout: 20000 })
         expect(posts).toBe(1)
+      } else if (state === 'deferred') {
+        // Withhold the updated queue to exercise explicit retry after commit.
+        const requests: string[] = []
+        let resume!: () => void
+        const pause = new Promise<void>((resolve) => {
+          resume = resolve
+        })
+        await page.route('**' + path + '/decisions', async (route) => {
+          await pause
+          await route.continue()
+        })
+        await page.route('**' + path + '/decisions/*', async (route) => {
+          requests.push(route.request().postData()!)
+          const reply = await route.fetch()
+          expect(reply.ok()).toBeTruthy()
+          if (requests.length === 1) await route.abort()
+          else await route.fulfill({ response: reply })
+        })
+        await choose.click()
+        const retry = queue.getByRole('button', { name: 'Retry original decision' })
+        await expect(retry).toBeVisible()
+        await expect(choose).toBeDisabled()
+        await retry.click()
+        await expect.poll(() => requests.length).toBe(2)
+        expect(requests[1]).toEqual(requests[0])
+        resume()
       } else await choose.click()
     }
     await expect

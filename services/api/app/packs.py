@@ -69,7 +69,7 @@ def fixture(db, record):
 
 
 def coverage(db, run, choices):
-    """A capture needs a co-timed measured pose near the checkpoint and processed fixture media."""
+    """A processed image with a co-timed fix does not resolve an obscured view."""
     targets = run["config"].get("checkpoints", [])
     if not targets:
         return []
@@ -77,17 +77,19 @@ def coverage(db, run, choices):
         db,
         """
         SELECT f.id, o.body->'payload'->>'fixture' AS fixture, f.asset_id,
-            jsonb_build_array(ST_X(f.location), ST_Y(f.location)) position
+            jsonb_build_array(ST_X(f.location), ST_Y(f.location)) position,
+            (p.event_id IS NOT NULL AND m.id IS NOT NULL) AS image_and_fix_present
         FROM finding f JOIN event o ON o.run_id=f.run_id AND o.event_id=f.id
-        JOIN event p ON p.run_id=f.run_id AND p.sim_time_ms=f.sim_time_ms
-          AND p.asset_id=f.asset_id AND p.type='pose'
-        JOIN media m ON m.finding_id=f.id AND m.fixture IS NOT NULL AND m.status='ready'
-        WHERE f.run_id=:rid AND o.cursor<=:high AND p.cursor<=:high
+        LEFT JOIN event p ON p.run_id=f.run_id AND p.sim_time_ms=f.sim_time_ms
+          AND p.asset_id=f.asset_id AND p.type='pose' AND p.cursor<=:high
           AND p.body->'payload'->>'position_source'='gnss'
           AND (p.body->'payload'->>'measurement_time_ms')::bigint=f.sim_time_ms
           AND ST_DWithin(f.location::geography, ST_SetSRID(ST_Point(
            (p.body->'payload'->'position'->>0)::float,
            (p.body->'payload'->'position'->>1)::float), 4326)::geography, 13)
+        LEFT JOIN media m ON m.finding_id=f.id AND m.fixture IS NOT NULL AND m.status='ready'
+        WHERE f.run_id=:rid AND o.cursor<=:high
+        ORDER BY image_and_fix_present DESC, o.cursor
         """,
         rid=run["id"],
         high=run["cursor"],
@@ -95,6 +97,7 @@ def coverage(db, run, choices):
     latest = {item["finding_id"]: item["state"] for item in choices}
     results = []
     for target in targets:
+        obscured = target["key"] == "debris"
         observed = next(
             (
                 row
@@ -102,18 +105,20 @@ def coverage(db, run, choices):
                 if row["fixture"] == target["key"]
                 and math.dist(row["position"], target["position"]) < 1e-8
                 and row["asset_id"] == target["asset_id"]
-                and (target["key"] != "debris" or row["id"] in latest)
+                and (not obscured or row["id"] in latest)
             ),
             None,
         )
+        present = observed is not None and observed["image_and_fix_present"]
         results.append(
             dict(
                 checkpoint=target["title"],
-                evidence_complete=observed is not None,
+                image_and_fix_present=present,
+                evidence_complete=present and not obscured,
                 assessment="missing image or fix"
-                if not observed
+                if not present
                 else "obscured · unverified"
-                if target["key"] == "debris"
+                if obscured
                 else "available for review",
                 decision=latest.get(observed["id"]) if observed else None,
             )

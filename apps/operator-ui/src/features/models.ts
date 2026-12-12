@@ -53,6 +53,7 @@ export interface Finding {
 }
 export interface Command {
   delivery_version: number | null
+  expires_at: string
   actor: string
   created_at: string
   idempotency_key: string

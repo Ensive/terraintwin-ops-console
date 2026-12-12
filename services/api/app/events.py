@@ -177,7 +177,7 @@ def flush(db, run):
     )
 
 
-def emit(db, run, event_type, payload, sim_time_ms=None, *, asset_id=None, event_id=None):
+def emit(db, run, event_type, payload, sim_time_ms=None, *, asset_id=None, event_id=None, captured_at=None):
     clock = run["sim_time_ms"] if sim_time_ms is None else sim_time_ms
     event = dict(
         schema_version=1,
@@ -189,7 +189,7 @@ def emit(db, run, event_type, payload, sim_time_ms=None, *, asset_id=None, event
         source_epoch=run["id"],
         source_sequence=run["cursor"] + 1,
         sim_time_ms=clock,
-        captured_at=now(),
+        captured_at=captured_at if captured_at is not None else now(),
         type=event_type,
         payload=payload,
     )

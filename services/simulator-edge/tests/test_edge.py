@@ -379,3 +379,38 @@ def test_execution_rejects_delayed_return_and_replays_negative_receipt(tmp_path,
     )
     assert expired["status"] == "expired"
     spool.close()
+
+
+def test_repeat_capture_retains_both_clocks_across_lost_receipt_and_restart(tmp_path):
+    from datetime import datetime, timezone, timedelta
+
+    site = Site(EDGE.parents[1] / "apps/operator-ui/public/site/trail/trail-v1")
+    run = config(site)
+    rid = run["id"]
+    path = tmp_path / "capture.sqlite"
+    spool = Spool(path)
+    spool.discover(run)
+    for _ in range(125):
+        spool.tick(rid, site)
+    assert "debris" in spool.runs()[0]["found"]
+    start = datetime.now(timezone.utc)
+    offer = dict(
+        run,
+        delivery_action="repeat_capture",
+        delivery_command_id="repeat",
+        control_version=2,
+        delivery_expires_at=(start + timedelta(seconds=10)).isoformat(),
+    )
+    receipt = spool.apply_offer(offer)
+    assert receipt["capture_id"] and receipt["applied_sim_time_ms"] == 6250
+    assert start <= datetime.fromisoformat(receipt["captured_at"]) <= datetime.now(timezone.utc)
+    spool.close()
+
+    spool = Spool(path)
+    spool.new_process_epoch()
+    spool.tick(rid, site)
+    assert spool.apply_offer(offer) == receipt
+    spool.confirm_receipt(rid, receipt)
+    assert spool.apply_offer(offer) is None
+    assert spool.runs()[0]["run"]["control_version"] == 2
+    spool.close()

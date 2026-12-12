@@ -2,7 +2,7 @@
 
 import io
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -1128,8 +1128,22 @@ def test_inspection_outcome_and_recording_revision(run, choice):
             applied_sim_time_ms=650,
             capture_id=str(uuid4()),
         )
+        assert c.post(edge + "/ack", headers=HEAD, json=receipt).status_code == 409
+        captured = now()
+        receipt["captured_at"] = captured.isoformat()
+        # A later sample reaches the authority before the delayed receipt.
+        assert ingest(c, r, envelope(m, r, 3, 3800)).status_code == 200
         for _ in range(2):
             assert c.post(edge + "/ack", headers=HEAD, json=receipt).json()["control_version"] == 1
+        (repeat,) = [
+            e for e in c.get(base + "/events").json()["events"] if e["event_id"] == receipt["capture_id"]
+        ]
+        assert repeat["backfilled"] and repeat["sim_time_ms"] == 650
+        assert datetime.fromisoformat(repeat["captured_at"]) == captured
+        assert datetime.fromisoformat(repeat["received_at"]) > captured
+        exported = c.get(base + "/export").json()["findings"]
+        (frame,) = [f for f in exported if f["id"] == receipt["capture_id"]]
+        assert datetime.fromisoformat(frame["captured_at"]) == captured
         assert len(c.get(base + "/findings").json()) == 2
         assert len(c.get(base + "/commands").json()) == 1
         assert [d["state"] for d in c.get(path).json()] == [
@@ -1200,7 +1214,28 @@ def test_side_by_side_site_install_and_incomplete_coverage(tmp_path, monkeypatch
                 position=point["position"],
             ),
         )
-        assert ingest(c, run, observation).status_code == 200
+        # A co-timed measured pose and processed image still leave an obstructed view unresolved.
+        blocked = run["config"]["checkpoints"][0]
+        fix = envelope(m, run, 2, 6000)
+        fix["asset_id"] = blocked["asset_id"]
+        fix["payload"]["position"] = blocked["position"]
+        debris = envelope(
+            m,
+            run,
+            3,
+            6000,
+            "observation",
+            dict(
+                title=blocked["title"],
+                description=blocked["description"],
+                fixture=blocked["key"],
+                position=blocked["position"],
+            ),
+        )
+        debris["asset_id"] = blocked["asset_id"]
+        assert ingest(c, run, observation, fix, debris).status_code == 200
+        pending = c.get(base + "/export").json()["coverage"][0]
+        assert pending["decision"] == "open" and not pending["evidence_complete"]
         for _ in range(64):
             if not process_job():
                 break
@@ -1211,6 +1246,8 @@ def test_side_by_side_site_install_and_incomplete_coverage(tmp_path, monkeypatch
         report = c.get(base + "/export").json()
         assert report["state"] == "completed" and report["terrain_version"] == "trail-v1"
         assert [p["evidence_complete"] for p in report["coverage"]] == [False, False]
+        assert [p["image_and_fix_present"] for p in report["coverage"]] == [True, False]
+        assert report["coverage"][0]["assessment"] == "obscured · unverified"
         for fmt in ("json", "text", "geojson"):
             exported = c.get(base + "/export?format=" + fmt)
             assert all(key in exported.text for key in ("trail-v1", "USDA NAIP", "USGS 3DEP"))

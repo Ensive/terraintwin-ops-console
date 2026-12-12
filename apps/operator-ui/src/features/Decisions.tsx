@@ -23,6 +23,7 @@ interface RecordEntry {
     reason?: string
     options: Record<string, string>
     repeat_finding_id?: string
+    request?: { expires_at: string }
   }
 }
 interface Props {
@@ -98,9 +99,10 @@ function Decision({
     (!['running', 'holding'].includes(run.state) ? 'Requires a running or held mission' : '')
   const expired = !replay && new Date(item.expires_at).getTime() <= Date.now()
   const canAct = !replay && writable && actor && state === 'open' && !expired
+  const uncertain = send.isError && state === 'open'
   const submit = (choice: string) => {
     setOffline(!navigator.onLine)
-    if (!canAct || !navigator.onLine || send.isPending) return
+    if (!canAct || !navigator.onLine || send.isPending || uncertain) return
     send.mutate({
       choice,
       actor,
@@ -140,19 +142,32 @@ function Decision({
         ))}
       </ol>
       {state === 'accepted' && !replay && (
-        <p role="status">Awaiting a durable simulator receipt. Execution remains unconfirmed.</p>
+        <p role="status">
+          {' '}
+          {detail.request && Date.parse(detail.request.expires_at) <= Date.now()
+            ? 'Deadline passed.'
+            : 'Awaiting a durable simulator receipt.'}{' '}
+          Execution remains unconfirmed.
+        </p>
       )}
       {canAct && (
         <label>
           Decision rationale{' '}
-          <input maxLength={500} value={rationale} onChange={(e) => setRationale(e.target.value)} />
+          <input
+            maxLength={500}
+            disabled={uncertain || send.isPending}
+            value={rationale}
+            onChange={(e) => setRationale(e.target.value)}
+          />
         </label>
       )}
       {Object.entries(detail.options).map(([choice, explanation]) => (
         <p key={choice}>
           {canAct ? (
             <button
-              disabled={send.isPending || !rationale.trim() || (choice === 'repeat' && !!blocked)}
+              disabled={
+                uncertain || send.isPending || !rationale.trim() || (choice === 'repeat' && !!blocked)
+              }
               onClick={() => submit(choice)}
             >
               {labels[choice]}
@@ -165,8 +180,21 @@ function Decision({
       ))}
       {state === 'open' && <p>Decision deadline {item.expires_at}</p>}
       {offline && <p role="alert">Offline. Reconnect and choose again.</p>}
-      {send.error && state === 'open' && (
-        <p role="alert">{errorText(send.error)} · Check the latest decision before retrying.</p>
+      {uncertain && !replay && (
+        <>
+          <p role="alert">{errorText(send.error)} · Check the latest decision before retrying.</p>
+          {canAct && (
+            <button
+              onClick={() => {
+                setOffline(!navigator.onLine)
+                if (navigator.onLine && send.variables) send.mutate(send.variables)
+              }}
+            >
+              Retry original decision
+            </button>
+          )}
+          <button onClick={() => send.reset()}>Dismiss uncertainty</button>
+        </>
       )}
     </details>
   )

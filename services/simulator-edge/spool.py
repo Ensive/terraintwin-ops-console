@@ -91,6 +91,7 @@ class Spool:
                 "applied_sim_time_ms": state["time"],
             }
             action = offer.get("delivery_action")
+            checkpoint_at = datetime.now(timezone.utc)
             target = offer["state"]
             current = local["state"]
             allowed = {
@@ -102,7 +103,7 @@ class Spool:
                 "repeat_capture": {"holding": "holding", "running": "running"},
             }
             if action is None:  # pre-upgrade offer
-                if expiry <= datetime.now(timezone.utc):
+                if expiry <= checkpoint_at:
                     return None
                 action = next(
                     (
@@ -112,7 +113,7 @@ class Spool:
                     ),
                     None,
                 )
-            if expiry <= datetime.now(timezone.utc):
+            if expiry <= checkpoint_at:
                 receipt.update(status="expired", reason="Command expired before simulator checkpoint")
             elif allowed.get(action, {}).get(current) != target or state["complete"] and action != "abort":
                 receipt.update(status="rejected", reason="Simulator state changed before execution")
@@ -139,6 +140,7 @@ class Spool:
                     # The fixed camera has a deterministic synthetic frame. Its durable
                     # receipt materializes one observation in the authority transaction.
                     receipt["capture_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"terrain/{rid}/{cid}"))
+                    receipt["captured_at"] = checkpoint_at.isoformat()
             state["receipt"] = receipt
             self.db.execute("UPDATE runs SET checkpoint=? WHERE id=?", (json.dumps(state), rid))
             return receipt

@@ -60,7 +60,9 @@ for (const pack of [
       await expect
         .poll(
           async () =>
-            (await report()).coverage?.map((row: { evidence_complete: boolean }) => row.evidence_complete),
+            (await report()).coverage?.map(
+              (row: { image_and_fix_present: boolean }) => row.image_and_fix_present,
+            ),
           { timeout: 15000 },
         )
         .toEqual([true, true])
@@ -71,7 +73,10 @@ for (const pack of [
         seed: pack.seed,
         state: 'aborted',
       })
-      expect(data.coverage[0]).toMatchObject({ assessment: 'obscured · unverified', decision: state })
+      expect(data.coverage).toMatchObject([
+        { evidence_complete: false, assessment: 'obscured · unverified', decision: state },
+        { evidence_complete: true, assessment: 'available for review' },
+      ])
       expect(data.decisions.at(-1).state).toBe(state)
       expect(data.provenance).toContain('USGS 3DEP')
       captures.push(data.findings.map((row: { sim_time_ms: number }) => row.sim_time_ms))
