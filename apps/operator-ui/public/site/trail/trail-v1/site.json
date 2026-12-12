@@ -1,0 +1,146 @@
+{
+  "id": "trail",
+  "version": "trail-v1",
+  "seed": 4101,
+  "name": "Valley Forge",
+  "origin": [
+    -75.449,
+    40.0942
+  ],
+  "bounds": [
+    [
+      -75.45252286673865,
+      40.092331504209035
+    ],
+    [
+      -75.44547713326135,
+      40.096068495790966
+    ]
+  ],
+  "attribution": "Valley Forge, PA · Historical USDA NAIP aerial 2022-05-17 · USGS 3DEP 1 m DEM (2024–25), resampled · Simulated route, structures, poses and generated defect images.",
+  "structures": [],
+  "origin_navd88_m": 60.625134,
+  "roads": [],
+  "route": [
+    [
+      -75.4499394311303,
+      40.0943077978341
+    ],
+    [
+      -75.44958714445644,
+      40.0943077978341
+    ],
+    [
+      -75.4492466006717,
+      40.09436169675114
+    ],
+    [
+      -75.44874165643917,
+      40.094451528279556
+    ],
+    [
+      -75.4484715699892,
+      40.09457729241933
+    ],
+    [
+      -75.44806056886969,
+      40.094828820698886
+    ]
+  ],
+  "findings": [
+    {
+      "key": "debris",
+      "title": "Lower trail blocked",
+      "description": "Generated simulation. Debris hides the edge of the washout. Treat the lower segment as inaccessible.",
+      "position": [
+        -75.44958714445644,
+        40.0943077978341
+      ],
+      "asset_id": "ugv-01",
+      "image": "debris.jpg"
+    },
+    {
+      "key": "crack",
+      "title": "Upper trail erosion",
+      "description": "Generated simulation. A runoff channel cuts across the tread.",
+      "position": [
+        -75.4492466006717,
+        40.09436169675114
+      ],
+      "asset_id": "uav-01",
+      "image": "crack.jpg"
+    }
+  ],
+  "briefing": "Which trail sections remain accessible after the storm? Compare lower and upper erosion.",
+  "criteria": "Both checkpoints need a fresh fix and a processed image. The blocked view needs a repeat and human review.",
+  "grid": {
+    "east_min": -300,
+    "north_min": -208,
+    "step_m": 4,
+    "rows": 105,
+    "cols": 151
+  },
+  "geofence": [
+    [
+      -75.45076143336932,
+      40.093391516244296
+    ],
+    [
+      -75.44723856663067,
+      40.093391516244296
+    ],
+    [
+      -75.44723856663067,
+      40.09509831528412
+    ],
+    [
+      -75.45076143336932,
+      40.09509831528412
+    ],
+    [
+      -75.45076143336932,
+      40.093391516244296
+    ]
+  ],
+  "zones": [
+    {
+      "name": "Woodland",
+      "polygon": [
+        [
+          -75.44882385666307,
+          40.09379575812215
+        ],
+        [
+          -75.4479431399784,
+          40.09379575812215
+        ],
+        [
+          -75.4479431399784,
+          40.09484678700456
+        ],
+        [
+          -75.44882385666307,
+          40.09484678700456
+        ],
+        [
+          -75.44882385666307,
+          40.09379575812215
+        ]
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "uav-01",
+      "kind": "UAV",
+      "name": "Kestrel 01",
+      "role": "Upper tread survey"
+    },
+    {
+      "id": "ugv-01",
+      "kind": "UGV",
+      "name": "Rover 01",
+      "role": "Lower trail check"
+    }
+  ]
+}

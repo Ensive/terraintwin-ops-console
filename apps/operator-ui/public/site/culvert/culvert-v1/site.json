@@ -1,0 +1,169 @@
+{
+  "id": "culvert",
+  "version": "culvert-v1",
+  "seed": 7101,
+  "name": "Valley Forge",
+  "origin": [
+    -75.449,
+    40.0937
+  ],
+  "bounds": [
+    [
+      -75.45252284085643,
+      40.09183150420903
+    ],
+    [
+      -75.44547715914356,
+      40.095568495790964
+    ]
+  ],
+  "attribution": "Valley Forge, PA · Historical USDA NAIP aerial 2022-05-17 · USGS 3DEP 1 m DEM (2024–25), resampled · Simulated route, structures, poses and generated defect images.",
+  "structures": [
+    {
+      "name": "Simulated culvert deck",
+      "elevation_m": 64.524,
+      "footprint": [
+        [
+          -75.44914091363425,
+          40.09366406738863
+        ],
+        [
+          -75.44885908636574,
+          40.09366406738863
+        ],
+        [
+          -75.44885908636574,
+          40.09373593261137
+        ],
+        [
+          -75.44914091363425,
+          40.09373593261137
+        ],
+        [
+          -75.44914091363425,
+          40.09366406738863
+        ]
+      ]
+    }
+  ],
+  "origin_navd88_m": 63.178768,
+  "roads": [],
+  "route": [
+    [
+      -75.44935228408565,
+      40.0937
+    ],
+    [
+      -75.449,
+      40.0937
+    ],
+    [
+      -75.44871817273149,
+      40.0937
+    ],
+    [
+      -75.44831891743442,
+      40.093807797834096
+    ],
+    [
+      -75.4477787485031,
+      40.093915595668186
+    ]
+  ],
+  "findings": [
+    {
+      "key": "debris",
+      "title": "Inlet obscured by branches",
+      "description": "Generated simulation. Branches obscure the inlet. Check the upstream apron.",
+      "position": [
+        -75.449,
+        40.0937
+      ],
+      "asset_id": "ugv-01",
+      "image": "debris.jpg"
+    },
+    {
+      "key": "crack",
+      "title": "Downstream outlet",
+      "description": "Generated simulation. The downstream mouth is visible.",
+      "position": [
+        -75.44871817273149,
+        40.0937
+      ],
+      "asset_id": "uav-01",
+      "image": "crack.jpg"
+    }
+  ],
+  "briefing": "Does debris obscure the inlet after rain? Compare inlet and outlet.",
+  "criteria": "Both checkpoints need a fresh fix and a processed image. The blocked view needs a repeat and human review.",
+  "grid": {
+    "east_min": -300,
+    "north_min": -208,
+    "step_m": 4,
+    "rows": 105,
+    "cols": 151
+  },
+  "geofence": [
+    [
+      -75.45076142042822,
+      40.09289151624429
+    ],
+    [
+      -75.44723857957177,
+      40.09289151624429
+    ],
+    [
+      -75.44723857957177,
+      40.09459831528412
+    ],
+    [
+      -75.45076142042822,
+      40.09459831528412
+    ],
+    [
+      -75.45076142042822,
+      40.09289151624429
+    ]
+  ],
+  "zones": [
+    {
+      "name": "Woodland",
+      "polygon": [
+        [
+          -75.44882385795718,
+          40.093295758122146
+        ],
+        [
+          -75.44794314774306,
+          40.093295758122146
+        ],
+        [
+          -75.44794314774306,
+          40.09434678700456
+        ],
+        [
+          -75.44882385795718,
+          40.09434678700456
+        ],
+        [
+          -75.44882385795718,
+          40.093295758122146
+        ]
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "uav-01",
+      "kind": "UAV",
+      "name": "Kestrel 01",
+      "role": "Outlet survey"
+    },
+    {
+      "id": "ugv-01",
+      "kind": "UGV",
+      "name": "Rover 01",
+      "role": "Inlet check"
+    }
+  ]
+}
