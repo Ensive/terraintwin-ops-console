@@ -29,7 +29,14 @@ if __name__ == "__main__":
             )
         finally:
             docker("unpause", container)
-        assert not (faults := check(PROJECT, 2048)), faults
+        # Docker can mark a paused container unhealthy until its next probe.
+        # Require a fresh healthy sample and fail any independent dependency fault.
+        resumed = time.monotonic()
+        while faults := check(PROJECT, 2048):
+            assert len(faults) == 1 and faults[0].startswith(service + " "), faults
+            assert time.monotonic() - resumed < 45, faults
+            time.sleep(1)
+        print(f"{service} healthy {time.monotonic() - resumed:.2f} s after unpause", flush=True)
 
     # Exercise a separate 8 MiB tmpfs to avoid filling a host disk.
     disk = docker(
