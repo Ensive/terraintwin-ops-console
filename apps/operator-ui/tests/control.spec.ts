@@ -62,10 +62,23 @@ test('offline click never posts after reconnect and explicit retry preserves the
   await page.waitForTimeout(9040)
   expect(posts).toHaveLength(0)
   expect(await (await page.request.get(base + '/commands')).json()).toEqual([])
+  // Delay only the run snapshot to reproduce command history overtaking it.
+  let resume!: () => void
+  const pause = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.route('**' + base, async (route) => {
+    await pause
+    await route.continue()
+  })
   const before = Date.now()
   await start.click()
   await button(page, 'Retry original request').click()
   await expect(page.locator('.control-record summary')).toContainText('start · applied', { timeout: 15000 })
+  await expect(page.getByText('Updating controls after simulator confirmation…')).toBeVisible()
+  await expect(button(page, 'Abort')).toBeDisabled()
+  resume()
+  await expect(button(page, 'Hold simulation')).toBeEnabled({ timeout: 15000 })
   expect(posts).toHaveLength(2)
   expect(posts[0]).toMatchObject({ actor, expected_version: run.control_version, action: 'start' })
   expect(posts[0].idempotency_key).toBeTruthy()

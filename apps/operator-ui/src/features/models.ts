@@ -52,6 +52,7 @@ export interface Finding {
   provenance: string
 }
 export interface Command {
+  delivery_version: number | null
   actor: string
   created_at: string
   idempotency_key: string

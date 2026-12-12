@@ -111,7 +111,15 @@ export function CommandBar({
   const pending = commands.data?.find((c) => c.status === 'accepted')
   const uncertain = execute.isError && !command
   const unavailable = run && channelFailure(run)
+  // Command history and the run snapshot refresh independently. Do not offer
+  // a new action against a version superseded by a known durable receipt.
+  const refreshing =
+    run &&
+    [command, ...(commands.data ?? [])].some(
+      (c) => c?.status === 'applied' && (c.delivery_version ?? 0) > run.control_version,
+    )
   const working =
+    refreshing ||
     execute.isPending ||
     Boolean(pending || unavailable) ||
     command?.status === 'accepted' ||
@@ -179,6 +187,7 @@ export function CommandBar({
           Offline · Nothing sent. Reconnect and choose the action again.
         </div>
       )}
+      {refreshing && <p role="status">Updating controls after simulator confirmation…</p>}
       {!ended && unavailable && (
         <div className="feedback warning">Command channel unavailable · {unavailable}</div>
       )}
