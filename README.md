@@ -6,6 +6,8 @@ An operator investigating storm damage at the fictional Riverside Bridge can rev
 
 ![Running Riverside Bridge inspection with a local terrain raster, reported asset positions and linked observations](docs/evidence/overview.png)
 
+This branch adds two [Valley Forge exercises](docs/site-packs.md#two-run-rehearsal), a decision queue for obstructed inspections, a searchable plan library and an optional [team deployment](services/api/TEAM.md). Riverside remains the default. Start with the [operator drills](docs/operator-drills.md). See the [delivery ledger](docs/delivery.md) for what has been tested and what is live.
+
 ## Run the demo
 
 Install and start Docker with Compose v2. On Apple silicon enable x86-64 image emulation for the pinned PostGIS image. From the repository root run:
@@ -31,11 +33,11 @@ The hosted deployment uses one DigitalOcean Droplet for the full live stack and 
 
 | Milestone | Current assessment |
 |---|---|
-| Core, TT-01–TT-16 | Runnable local inspection loop with real persistence, media and recorded replay. Core acceptance remains open on command handling, device freshness, historical displays and verification. |
+| Core, TT-01–TT-16 | Runnable local inspection loop with real persistence, media and recorded replay. The [candidate verification record](docs/delivery.md) tracks the independent review findings through release. |
 | EXT-ROS | Actual Jazzy odometry and battery publishers, ROS subscriber, durable capture, restarted clock and browser replay. |
 | EXT-GZ | Actual headless Harmonic world on the shared terrain, world clock and odometry through ros_gz_bridge to the same recorder and console. |
 
-Start the optional profiles with `make ros-demo` or `make gazebo-demo`. Each prints its recording URL. A fresh clean regression passed all 54 tests. Independent probes also reproduced unmet requirements, so expanded-project acceptance remains open. [Independent review and current requirement matrix](docs/independent-review.md) · [Executed release tests](docs/verification.md) · [Robotics guide](docs/robotics.md)
+Start the optional profiles with `make ros-demo` or `make gazebo-demo`. Each prints its recording URL. The original clean regression passed all 54 tests. Independent probes also reproduced unmet requirements, so expanded-project acceptance remains open. [Independent review and current requirement matrix](docs/independent-review.md) · [Executed release tests](docs/verification.md) · [Robotics guide](docs/robotics.md)
 
 ## Five-minute operator workflow
 
@@ -49,14 +51,14 @@ Screenshots from the running application show [the synchronized map and terrain]
 | 0:25–1:00 | Choose **Edit plan**. Add 2 m to waypoint 1’s east offset. Validate and save, read the low-link warning, then **Create run from plan**. |
 | 1:00–1:45 | Start simulation. Watch the requested, accepted and applied feedback. Switch to **Split**, select each vehicle and compare the markers, models and reported height. |
 | 1:45–2:30 | In **Diagnostics**, degrade GNSS. Return to the overview and watch the fix age and uncertainty grow. Open a finding, inspect the stored image and review status. Restore GNSS. |
-| 2:30–3:15 | Interrupt the asset link. Observe the last reported position and queue report. Request a hold and inspect the rejection. Restore the link. Inspect duplicate/backfill counters and the latest reported positions. Abort and wait for confirmation. |
+| 2:30–3:15 | Interrupt the asset link. Observe the last reported position and queue report. Check that Hold becomes unavailable while the browser stream stays connected. Restore the link. Inspect duplicate/backfill counters and the latest reported positions. Abort and wait for confirmation. |
 | 3:15–4:20 | Open **Mission replay**, step to a finding, change speed and seek backward. Observe the historical banner, synchronized terrain views and recorded state. Return to live. |
 | 4:20–5:00 | Inspect the observed API p95 and sample count in Diagnostics. Download the readable summary and review the command/persistence design. JSON and GeoJSON are also available. |
 
 ## What's behind the screen
 
 - **Plans and commands** use FastAPI and real PostgreSQL/PostGIS. Route revisions are immutable per run. A command has an expected control version, session epoch, expiry and idempotency key. Only the durable simulator receipt confirms execution.
-- **The shared site** is generated locally. A georeferenced raster, triangulated height grid and metric coordinate adapter align the map, Three.js mesh, simulator and measurements. Seeded observations link actual S3-backed images to the reported inspection locations.
+- **Site packs** include synthetic Riverside and offline Valley Forge crops from dated USGS and USDA sources. A georeferenced raster, triangulated height grid and metric coordinate adapter align the map, Three.js mesh, simulator and measurements. Seeded observations link actual S3-backed images to the reported inspection locations.
 - **During an outage**, a SQLite outbox keeps generating and checkpointing events. Recovery acknowledges exact committed records. A bounded overflow profile records permanent gaps. The normal client shows last-known fixes and illustrative uncertainty.
 - **Live and replay** use the same validated event contract. The worker indexes event time, coalesces display frames, protects the latest pose against reordered deliveries and caches versioned historical segments in IndexedDB. A connected application can use downloaded history during a backend interruption.
 - **Diagnostics** expose measured counts, age, cursor, local processing and delivery state. The API correlates requests and domain operations. The private command-line simulation debugger can inspect ground truth and queue depth even during a simulated radio outage.
@@ -67,7 +69,7 @@ Screenshots from the running application show [the synchronized map and terrain]
 | [Telemetry pipeline](apps/operator-ui/src/data) | Worker, JSON Schema validation, bounded snapshots, replay indexes and cache |
 | [API and worker](services/api/app) | Authority, delivery receipts, events, jobs, object ownership, trace inspection |
 | [Simulator edge](services/simulator-edge) | Fixed-step vehicle kinematics, durable state, bounded outbox and link scenarios |
-| [Site assets](apps/operator-ui/public/site) | Local fictional site, terrain heights, raster and synthetic inspection images |
+| [Site assets](apps/operator-ui/public/site) | Versioned local elevations, rasters, metadata and synthetic inspection images |
 | [Compose stack](compose.yaml) | Loopback proxy, services, lifecycle and storage |
 | [Verification](docs/verification.md) | Requirement status, actual checks, workloads, measurements and limitations |
 | [Architecture and decisions](docs/architecture.md) · [Simulation](docs/simulation.md) · [Case study](docs/case-study.md) | Design rationale, execution semantics and portfolio evidence |

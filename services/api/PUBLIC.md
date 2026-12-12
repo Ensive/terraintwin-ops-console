@@ -15,6 +15,10 @@ A visitor receives a private copy of Riverside Bridge with one ready run. Its si
 
 These capacity limits suit a small public portfolio VM. Clearing cookies uses a new workspace allocation. A missing gateway address shares one network bucket. Watch capacity responses and worker retirement logs. Browser-side saved history, exports and downloads have their own retention. Operators should keep bounded container logs and disk space alerts. During an extended storage failure, restore the private service or use a project-scoped reset if discarding the demo data is appropriate.
 
+## Upgrade from 0006
+
+0007 adds the optional team provider tables and nullable membership on signed sessions. 0008 adds device contact, library indexes and run-scoped decision history. Existing Riverside and guest sessions keep their workspace and expiry. Contact starts unknown until a device reports. Existing recordings without decisions retain their original evidence. Use the [coordinated rollback procedure](../../docs/operations.md#release-and-rollback) for this candidate. Confirm the original public mode and origin before opening ingress.
+
 ## Network accounting and historical migration from 0005 to 0006
 
 The API keeps short-lived request budgets in process memory with at most 4,096 keys per address table. The least recently used entry gives way at capacity; new requests incrementally discard idle buckets. Restarting resets those short-term request budgets. For new workspace admission, Postgres stores a domain-separated HMAC of the normalized network address using the installation’s session-signing secret. Only the private gateway supplies that address. The digest stays in the internal quota row, counts allocations in their rolling window, and is deleted with the workspace by the retention worker. If retirement stalls, the sixteen-retained-workspace limit still applies. Resume, writes and data access continue to use session identity.

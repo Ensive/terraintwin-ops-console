@@ -62,3 +62,24 @@ python3 scripts/health.py --project terrain-restore-check
 ```
 
 Compare every cursor, original, thumbnail and export digest. The browser test resubmits the original start, confirms exactly two applied transitions including abort, opens replay and verifies the map and terrain at the final mission time. Also inspect the restored SQLite checkpoint and unacknowledged outbox. Record elapsed time through verified service, last recovered cursor and any observed losses. Stop the isolated project and restart the original when finished. Retain sensitive files only as authorized. For actual host recovery also validate origins, new key-authenticated network access, gateway TLS, WebSocket streaming and the applicable team or public session journey. The [delivery ledger](delivery.md) separates local acceptance evidence from outstanding operational gates.
+
+## Rehearse a populated 0006 guest upgrade privately
+
+Use a fresh disposable host or equivalent isolated Docker environment and the same browser workstation for all three phases. Reserve project `terrain-guest-upgrade` and gateway ports 4218 and 4518. Keep the two committed releases in sibling directories named by full revision. Use the same private state directory for the original installation and the upgrade, mounted through each release's `.local` symlink. Build all three corresponding amd64 images with the Dockerfiles and tags used by `scripts/deploy-vm.sh`. Keep them on the rehearsal engine. Do not invoke the production SSH deployment script.
+
+Set the following parameters in the rehearsal shell. Use a host where the project, volumes, private proof directory and installation state are new. The first launch initializes dedicated temporary settings. Do not copy production credentials. Run the node commands in the candidate checkout with the pinned dependencies.
+
+```bash
+umask 077
+proof=$(mktemp -d)
+export VM_COMPOSE_PROJECT=terrain-guest-upgrade VM_BIND_IP=127.0.0.1
+export VM_HOSTNAME=terrain.localhost VM_PUBLIC_ORIGIN=https://terrain.localhost:4518
+export VM_HTTP_PORT=4218 VM_HTTPS_PORT=4518
+VM_IMAGE_TAG="$BASE_SHA" python3 "$BASE_DIRECTORY/scripts/vm-demo.py" --no-build
+node apps/operator-ui/tests/guest-upgrade.mjs before "$proof/guest.json"
+```
+
+1. The proof includes a temporary Secure cookie. Keep it private and finish within the 30-minute guest lifetime. The browser creates a recording with processed evidence and two applied commands, checks consecutive cursors and opens historical playback.
+2. Stop the original guest stack including gateway. Use the reviewed recovery helper in the **base** release directory for an encrypted `--vm` backup with a disposable certificate. Restore to a new project with fresh volumes and a different loopback web port. Use the same isolated TLS origin by attaching a temporary Caddy container to the restored Compose network, using the restored Caddyfile, `SITE_HOST=terrain.localhost` and only loopback port 4518 mapped to 443. Run the same node command with `restore` in place of `before`. Stop this isolated gateway and restored stack.
+3. On the original test volumes run `VM_IMAGE_TAG="$CANDIDATE_SHA" python3 "$CANDIDATE_DIRECTORY/scripts/vm-demo.py" --no-build`. Confirm schema 0008 and probe the dependencies. Run the node command with `upgrade`. It resumes the same session and resends the original start identity. It checks the unaltered recording, config and images, the shared report fields and the expected change to the synthetic observation label.
+4. Exercise a fresh guest separately. Respect the four admissions per network per 30 minutes. Use a clean project for the complete four-journey public test if the upgraded guest already consumes one allocation. Stop the lab containers. Remove only the disposable lab state, proof, settings, images and keys under the lab's retention procedure.
