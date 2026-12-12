@@ -74,3 +74,13 @@ The authority orders durable events by commit cursor per run. It reserves separa
 ## Supporting sources
 
 ROS 2 and Gazebo are independent optional inputs. A capture accepts one scoped source credential, stores its source mode in frozen configuration and records its lifecycle with authority events. Opening a capture subscribes to published simulator state. Finishing fixes its committed cursor. No vehicle actuation is available on either capture endpoint. See the [DDS topics and clock mapping](../integrations/ros2/README.md) and [Gazebo terrain, models and bridge](../integrations/gazebo/README.md).
+
+## Inspection follow-up
+
+A new deterministic debris observation creates one open decision in the same transaction as the finding. Its fixed point and linked generated image come from the frozen pack. Evidence includes capture UTC, the last measured fix age and its reported uncertainty if available. Missing pose data stays unknown. The follow-up deadline is 120 seconds after receipt. The worker appends expiry using the run clock and UTC. Late telemetry can introduce an older trigger at a newer recording revision.
+
+An operator enters a rationale, then explicitly chooses repeat, handover or incomplete closure. The API locks the run and checks the session, actor, mode epoch, decision and control versions, deadline and idempotency key. A repeat is available only in running or holding state with a recent device report. Approval, request, acceptance and final receipt have separate cursors. The simulator checks link, state, deadline, the previously observed checkpoint and both GNSS fixes in the SQLite transaction. The synthetic fixed camera returns one deterministic capture ID. The acknowledgement transaction creates the repeat observation and queues the same generated obstruction fixture. It never certifies clearance. Repeated acknowledgements leave the command and observation unchanged. An issued command without a receipt remains unconfirmed until reconciliation.
+
+Decision rows are append-only under the run's workspace and cascade with the finding on guest retirement. Historical reads cap cursor and mission time. Summary exports use the selected replay revision for event membership, decisions and outage history. Editorial review flags and media processing status reflect the current records. Hosted team access requires fresh session authorization and disables persistent telemetry caching.
+
+See [control and evidence drills](operator-drills.md), [site packs](site-packs.md), [team mode](../services/api/TEAM.md) and [cold recovery](recovery.md).

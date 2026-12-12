@@ -26,3 +26,10 @@ PostGIS stores boundaries as Polygon, routes as LineString and findings as Point
 ## Local media
 
 Each finding owns its media through its run and workspace. Accepted uploads require a matching JPEG/PNG signature and a size of at most 5 MiB. The worker decodes up to 12 million pixels, writes a JPEG thumbnail and checks object existence before committing ready status. File bytes and thumbnails live in the private S3 bucket. A row lock acquired with SKIP LOCKED keeps work recoverable on worker exit. A deterministic object key makes reprocessing safe. Content access requires the same scoped session used for findings. Uploaded originals retain their bytes. Media job state, findings and audits are durable in PostgreSQL.
+
+## Schema 0008 additions
+
+- Session responses include actor. A command binds the actor to the authenticated identity. Legacy local and anonymous clients that omit actor retain the operator default. Team clients must echo their UUID. Delivery includes delivery_action. A negative acknowledgement includes status rejected or expired, its reason and the offered control version. It leaves motion and control version unchanged. The SQLite receipt persists until acknowledged.
+- Mission lists support q, site (exact terrain version), status (latest run), after (last ID) and limit (1–100). Run lists support status, after and limit. Direct lookups remain workspace-scoped. Supply expected_revision on launch to reject changed plans. Legacy clients without that field launch the saved version under a shared lock.
+- GET /api/runs/{rid}/decisions accepts revision and returns transitions in durable cursor order. POST /api/runs/{rid}/decisions/{finding_id} takes choice (repeat, defer, close), rationale, version, actor, expected_version, session_epoch, expires_at and idempotency_key. Identical retries return the latest outcome. Conflicting choices return 409. A repeat cannot be issued through the generic commands endpoint.
+- Export supports revision. Read /events with that same revision for the ordered canonical recording. The text, JSON and GeoJSON reports include the site and follow-up history.

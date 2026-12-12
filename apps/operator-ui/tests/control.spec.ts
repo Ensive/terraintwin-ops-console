@@ -86,13 +86,29 @@ test('lost upload response reuses one attachment and replay link seeks the pinne
   const dialog = page.getByRole('dialog')
   const finding = (await (await page.request.get(base + '/findings')).json())[0]
   const ids: string[] = []
-  await page.route('**/findings/' + finding.id + '/media', async (route) => {
-    const response = await route.fetch()
-    await expect(response).toBeOK()
-    ids.push((await response.json()).id)
-    if (ids.length === 1) await route.abort('failed')
-    else await route.fulfill({ response })
+  // Keep the native multipart request intact. Discard only the application's
+  // first response, after the API has acknowledged the committed attachment.
+  const endpoint = '/api/findings/' + finding.id + '/media'
+  page.on('response', async (response) => {
+    if (
+      response.url().endsWith(endpoint) &&
+      response.request().method() === 'POST' &&
+      response.status() === 202
+    )
+      ids.push((await response.json()).id)
   })
+  await page.evaluate((endpoint) => {
+    const original = window.fetch
+    window.fetch = async (...args) => {
+      const result = await original(...args)
+      if (result.url.endsWith(endpoint) && result.status === 202) {
+        window.fetch = original
+        await result.arrayBuffer()
+        throw new TypeError('Lost upload acknowledgement')
+      }
+      return result
+    }
+  }, endpoint)
   const upload = dialog.locator('input[type=file]')
   await upload.setInputFiles(path.resolve('public/site/sensor.jpg'))
   await expect(dialog.getByRole('alert')).toBeVisible()

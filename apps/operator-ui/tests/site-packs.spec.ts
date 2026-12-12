@@ -95,6 +95,8 @@ for (const pack of [
       const final = await end()
       if (pack.id === 'trail' && state === 'deferred') {
         const bookmark = page.url()
+        await button('Return to live').click()
+        await expect(button('New run')).toBeEnabled()
         const other = await page.request.post('/api/missions', {
           data: { name: 'Updated exercise', site_id: 'trail', terrain_version: 'trail-v2' },
           headers: { Origin: origin },
