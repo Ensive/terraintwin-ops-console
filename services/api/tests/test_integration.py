@@ -2,7 +2,7 @@
 
 import io
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -235,6 +235,13 @@ def test_storage_job_review_and_scope_boundaries(run):
     assert c.post(url, files={"file": fixture}, headers=headers).json()["id"] == record.json()["id"]
     assert c.post(url, files={"file": ("x.png", b"garbage", "image/png")}, headers=headers).status_code == 415
     assert process_job()
+    # Each media row is the durable worker job. A lost acknowledgement and
+    # retry must leave one attachment with exactly one processing attempt.
+    with engine.begin() as db:
+        jobs = query(
+            db, "SELECT id, attempts, status FROM media WHERE finding_id=:fid AND fixture IS NULL", fid=finding["id"]
+        ).all()
+        assert jobs == [(record.json()["id"], 1, "ready")]
     assert c.get(record.json()["url"]).content == fixture[1]
     bad = c.post(
         url,
@@ -628,8 +635,11 @@ def public_browser(monkeypatch):
             yield client
     finally:
         with engine.begin() as db:
-            query(db, """UPDATE browser_session AS s SET expires_at=now()-interval '3 minutes'
-                  WHERE EXISTS (SELECT 1 FROM guest_quota q WHERE q.session_id=s.id)""")
+            query(
+                db,
+                """UPDATE browser_session AS s SET expires_at=now()-interval '3 minutes'
+                  WHERE EXISTS (SELECT 1 FROM guest_quota q WHERE q.session_id=s.id)""",
+            )
             count = query(db, "SELECT count(*) FROM guest_quota").scalar_one()
             for _ in range(count):
                 guests.retire_expired(db)
@@ -663,8 +673,11 @@ def test_shared_office_can_use_spare_capacity_and_gets_a_rolling_limit(public_br
         assert open_visitor(public_browser, "203.0.113.40").status_code == 200
     # Active and issued are separate: a recently expired session no longer uses a seat.
     with engine.begin() as db:
-        query(db, """UPDATE browser_session SET expires_at=now()-interval '1 minute'
-              WHERE id=(SELECT session_id FROM guest_quota LIMIT 1)""")
+        query(
+            db,
+            """UPDATE browser_session SET expires_at=now()-interval '1 minute'
+              WHERE id=(SELECT session_id FROM guest_quota LIMIT 1)""",
+        )
     guests.reset_admission()
     assert open_visitor(public_browser, "203.0.113.40").status_code == 429
     assert open_visitor(public_browser, "203.0.113.41").status_code == 200
@@ -707,14 +720,19 @@ def test_upgrade_preserves_legacy_workspace_and_rollback_preserves_new_one(publi
         # The earlier image still has its expected schema and original visitor data.
         with engine.begin() as db:
             assert query(db, "SELECT version_num FROM alembic_version").scalar_one() == "0005"
-            assert query(db, "SELECT count(*) FROM guest_quota WHERE session_id=:id", id=sid).scalar_one() == 1
+            assert (
+                query(db, "SELECT count(*) FROM guest_quota WHERE session_id=:id", id=sid).scalar_one() == 1
+            )
             assert query(db, "SELECT id FROM run WHERE id=:rid", rid=rid).scalar_one() == rid
     finally:
         command.upgrade(config, "head")
     assert public_browser.post("/api/session", json={}).json() == first
     assert public_browser.get(f"/api/runs/{rid}").status_code == 200
     with engine.begin() as db:
-        assert query(db, "SELECT network_digest FROM guest_quota WHERE session_id=:id", id=sid).scalar_one() is None
+        assert (
+            query(db, "SELECT network_digest FROM guest_quota WHERE session_id=:id", id=sid).scalar_one()
+            is None
+        )
 
 
 @pytest.mark.parametrize("available", [True, False])
@@ -851,3 +869,395 @@ def test_public_guest_isolation_capacity_and_cleanup(monkeypatch):
         assert media.storage().list_objects_v2(Bucket=media.BUCKET, Prefix=r["id"] + "/")["KeyCount"] == 0
         assert len(b.get("/api/missions").json()) == 1
         assert outsider.post("/api/session", headers={"Origin": origin}, json={}).status_code == 200
+
+
+def test_team_sessions_scoped_roles_and_immediate_revocation(monkeypatch):
+    from contextlib import ExitStack
+    from app import team
+
+    origin = "https://team.example"
+    monkeypatch.setattr(security, "MODE", "team")
+    monkeypatch.setattr(security, "TEAM", True)
+    monkeypatch.setattr(security, "TEAM_KEY", uuid4().hex)
+    monkeypatch.setattr(security, "ORIGINS", {origin})
+    with engine.begin() as db:
+        operator, key = team.issue(db, "north-operator")
+        reviewer, review_key = team.issue(db, "reviewer")
+        _, view_key = team.issue(db, "viewer")
+        team.assign(db, "north-operator", "team-north", "operator")
+        team.assign(db, "north-operator", "team-south", "operator")
+        team.assign(db, "reviewer", "team-north", "reviewer")
+        team.assign(db, "viewer", "team-north", "viewer")
+
+    with ExitStack() as stack:
+
+        def browser():
+            return stack.enter_context(TestClient(app, base_url=origin, headers={"Origin": origin}))
+
+        def login(client, token, workspace="team-north"):
+            return client.post(
+                "/api/team/session",
+                headers={"Authorization": "Bearer " + token},
+                json={"workspace": workspace},
+            )
+
+        a, b, read, review, other = (browser() for _ in range(5))
+        assert a.get("/api/session").headers["X-Terrain-Mode"] == "team"
+        assert a.post("/api/session", json={"role": "operator"}).status_code == 403
+        assert login(read, view_key, "team-south").status_code == 401
+        assert login(read, view_key).json()["role"] == "viewer"
+        assert login(review, review_key).json()["role"] == "reviewer"
+        assert login(other, key, "team-south").json()["actor"] == operator
+        assert login(a, key).json()["actor"] == login(b, key).json()["actor"] == operator
+        m = a.post("/api/missions", json={"name": "North rehearsal"}).json()
+        plan = dict(expected_revision=1, route=m["route"], scenario="link_loss")
+        path = "/api/missions/" + m["id"]
+        assert a.put(path + "/plan", json=plan).status_code == 200
+        r = a.post(path + "/runs", json={}).json()
+        base = f"/api/runs/{r['id']}"
+        assert [x["id"] for x in a.get("/api/edge/runs", headers=HEAD).json()] == [r["id"]]
+        for client in (read, review):
+            assert client.get(base + "/export").status_code == 200
+            assert client.put(path + "/plan", json=plan).status_code == 403
+            assert client.post(path + "/runs", json={}).status_code == 403
+            assert client.post(base + "/commands", json=intent("start", 0)).status_code == 403
+        for url in (path, path + "/runs", base, base + "/export", base + "/events", base + "/diagnostics"):
+            assert other.get(url).status_code == 404
+        assert other.post(base + "/commands", json=intent("start", 0)).status_code == 404
+        ws = "wss://team.example" + base + "/stream"
+        with pytest.raises(WebSocketDisconnect), other.websocket_connect(ws):
+            pass
+        observation = envelope(
+            m,
+            r,
+            1,
+            2000,
+            "observation",
+            {
+                "position": site()["route"][0],
+                "title": "Synthetic debris",
+                "description": "Fixture",
+                "fixture": "debris",
+            },
+        )
+        assert ingest(a, r, observation).status_code == 200
+        finding = "/api/findings/" + observation["event_id"]
+        decision_path = base + "/decisions/" + observation["event_id"]
+        choice = dict(
+            choice="defer",
+            rationale="Unverified",
+            version=1,
+            actor=operator,
+            expected_version=0,
+            session_epoch=0,
+            expires_at=(now() + timedelta(seconds=20)).isoformat(),
+            idempotency_key=str(uuid4()),
+        )
+        assert other.get(base + "/decisions").status_code == 404
+        assert other.post(decision_path, json=choice).status_code == 404
+        assert read.post(decision_path, json=choice).status_code == 403
+        assert review.post(decision_path, json=choice).status_code == 403
+        assert a.post(decision_path, json=choice).json()["state"] == "deferred"
+        assert review.get(base + "/export").json()["decisions"][-1]["detail"]["actor"] == operator
+        files = {"file": ("sample.jpg", next(SITE_DIR.glob("*.jpg")).read_bytes(), "image/jpeg")}
+        for client, expected in ((a, 403), (read, 403), (review, 200)):
+            assert client.patch(finding, json={"status": "reviewed"}).status_code == expected
+        attachment = a.post(finding + "/media", files=files, headers={"Idempotency-Key": "team"}).json()
+        while process_job():
+            pass
+        for url in (attachment["url"], attachment["thumbnail_url"]):
+            assert other.get(url).status_code == 404
+            assert read.get(url).status_code == 200
+            assert "no-store" in review.get(url).headers["cache-control"]
+        assert a.post(base + "/commands", json=intent("start", 0)).status_code == 403
+        cmd = {**intent("start", 0), "actor": operator}
+        assert a.post(base + "/commands", json=cmd).json()["status"] == "accepted"
+        with b.websocket_connect(ws) as stream:
+            assert stream.receive_json()["kind"] == "events"
+            with engine.begin() as db:
+                team.assign(db, "north-operator", "team-north", None)
+                assert (
+                    query(
+                        db, "SELECT actor FROM audit WHERE target=:id AND action='plan.save'", id=m["id"]
+                    ).scalar_one()
+                    == operator
+                )
+                assert (
+                    query(
+                        db,
+                        "SELECT actor FROM audit WHERE target=:id AND action='finding.review'",
+                        id=observation["event_id"],
+                    ).scalar_one()
+                    == reviewer
+                )
+            with pytest.raises(WebSocketDisconnect):
+                for _ in range(4):
+                    stream.receive_json()
+        for client in (a, b):
+            for url in (base, base + "/export", attachment["url"], attachment["thumbnail_url"]):
+                assert client.get(url).status_code == 401
+            with pytest.raises(WebSocketDisconnect), client.websocket_connect(ws):
+                pass
+        assert other.get("/api/session").status_code == 200
+        assert login(a, key).status_code == 401
+        offer = a.post(f"/api/edge/{r['id']}/control", headers=HEAD, json={"local_control_version": 0})
+        assert offer.json()["delivery_command_id"] is None
+        assert review.get(base + "/commands").json()[0]["status"] == "rejected"
+        with engine.begin() as db:
+            team.assign(db, "north-operator", "team-north", "operator")
+            query(db, "UPDATE browser_session SET expires_at=now() WHERE actor=:id", id=reviewer)
+        assert a.get(base).status_code == 401
+        assert review.get(attachment["url"]).status_code == 401
+        with pytest.raises(WebSocketDisconnect), review.websocket_connect(ws):
+            pass
+        assert login(a, key).status_code == 200
+        with engine.begin() as db:
+            new_id, new_key = team.issue(db, "north-operator")
+        assert operator == new_id
+        assert a.get(base).status_code == 401
+        assert login(a, key).status_code == 401
+        assert login(a, new_key).status_code == 200
+        assert a.delete("/api/team/session").status_code == 200
+        assert a.get(base).status_code == 401
+
+
+def test_scoped_pagination_and_stale_launch(run):
+    c, m, r = run
+    url = f"/api/missions/{m['id']}/runs"
+    assert c.post(url, json={"expected_revision": 2}).status_code == 409
+    with engine.begin() as db:
+        query(
+            db,
+            """INSERT INTO run(id,mission_id,config,state,created_at)
+          SELECT gen_random_uuid()::text,mission_id,config,'completed',created_at+i*interval '1 second'
+          FROM run CROSS JOIN generate_series(1,100) i WHERE id=:rid""",
+            rid=r["id"],
+        )
+    page = c.get(url).json()
+    assert len(page) == 100 and r["id"] not in [item["id"] for item in page]
+    assert c.get(url, params={"after": page[-1]["id"]}).json() == [r]
+    assert c.get("/api/runs/" + r["id"]).json() == r
+    assert c.get(url + "?status=ready").json() == [r]
+    params = dict(q="test mission", site=m["terrain_version"], status="completed")
+    assert m["id"] in [a["id"] for a in c.get("/api/missions", params=params).json()]
+
+
+def test_checkpoint_rejection_is_audited_once(run):
+    c, _, r = run
+    base = f"/api/runs/{r['id']}"
+    edge = f"/api/edge/{r['id']}"
+    body = intent("start", 0)
+    assert c.post(base + "/commands", json={**body, "actor": "impersonator"}).status_code == 403
+    command = c.post(base + "/commands", json=body).json()
+    offer = c.post(edge + "/control", headers=HEAD, json={}).json()
+    assert offer["delivery_action"] == "start"
+    receipt = dict(
+        command_id=command["id"],
+        control_version=1,
+        status="rejected",
+        reason="Simulator link unavailable at execution",
+        applied_sim_time_ms=0,
+    )
+    for _ in range(2):
+        ack = c.post(edge + "/ack", headers=HEAD, json=receipt).json()
+        assert ack["control_version"] == 0 and ack["state"] == "ready"
+    assert c.post(base + "/commands", json=body).json()["reason"] == receipt["reason"]
+    history = c.get(base + "/events").json()["events"]
+    assert [e["payload"]["status"] for e in history] == ["requested", "accepted", "rejected"]
+    assert history[-1]["payload"]["reason"] == receipt["reason"]
+    assert sum(receipt["reason"] in e["result"] for e in c.get(base + "/diagnostics").json()["audit"]) == 1
+
+
+@pytest.mark.parametrize("choice", ["repeat", "defer", "close", "expire"])
+def test_inspection_outcome_and_recording_revision(run, choice):
+    from app import decisions
+    from concurrent.futures import ThreadPoolExecutor
+
+    c, m, r = run
+    rid = r["id"]
+    base = "/api/runs/" + rid
+    with engine.begin() as db:
+        query(db, "UPDATE run SET state='running' WHERE id=:rid", rid=rid)
+    obs = envelope(
+        m,
+        r,
+        2,
+        500,
+        "observation",
+        dict(title="Storm debris", description="Generated fixture", fixture="debris", position=m["route"][0]),
+    )
+    batch = [envelope(m, r, 1, 450), obs]
+    assert ingest(c, r, *batch).status_code == 200
+    assert ingest(c, r, *batch).json()["duplicates"] == 2
+    path = base + "/decisions"
+    (item,) = c.get(path).json()
+    assert item["state"] == "open" and item["detail"]["capture_age_ms"] == 50
+    assert item["detail"]["uncertainty_m"] == 2
+    url = path + "/" + obs["event_id"]
+    body = dict(
+        choice=choice if choice != "expire" else "repeat",
+        actor="operator",
+        session_epoch=0,
+        rationale="Missing coverage",
+        version=1,
+        expected_version=0,
+        idempotency_key=str(uuid4()),
+        expires_at=(now() + timedelta(seconds=15)).isoformat(),
+    )
+    assert c.post(url, json={**body, "actor": "another"}).status_code == 403
+    with TestClient(app) as viewer:
+        viewer.post("/api/session", json={"role": "viewer"})
+        assert viewer.post(url, json=body).status_code == 403
+    if choice == "expire":
+        with engine.begin() as db:
+            query(db, "UPDATE inspection_decision SET expires_at=now() WHERE run_id=:rid", rid=rid)
+            decisions.expire(db)
+        assert c.post(url, json=body).status_code == 409
+    else:
+        with TestClient(app) as competitor, ThreadPoolExecutor(max_workers=2) as pool:
+            competitor.post("/api/session", json={"role": "operator"})
+            candidates = [body, {**body, "idempotency_key": str(uuid4())}]
+            futures = [
+                pool.submit(client.post, url, json=b) for client, b in zip([c, competitor], candidates)
+            ]
+            codes = [f.result().status_code for f in futures]
+            assert sorted(codes) == [200, 409]
+            winner = candidates[codes.index(200)]
+            assert c.post(url, json=winner).status_code == 200
+            assert c.post(url, json={**winner, "rationale": "changed"}).status_code == 409
+    if choice == "repeat":
+        edge = "/api/edge/" + rid
+        offer = c.post(edge + "/control", headers=HEAD, json={}).json()
+        assert offer["delivery_action"] == "repeat_capture"
+        receipt = dict(
+            command_id=offer["delivery_command_id"],
+            control_version=1,
+            applied_sim_time_ms=650,
+            capture_id=str(uuid4()),
+        )
+        assert c.post(edge + "/ack", headers=HEAD, json=receipt).status_code == 409
+        captured = now()
+        receipt["captured_at"] = captured.isoformat()
+        # A later sample reaches the authority before the delayed receipt.
+        assert ingest(c, r, envelope(m, r, 3, 3800)).status_code == 200
+        for _ in range(2):
+            assert c.post(edge + "/ack", headers=HEAD, json=receipt).json()["control_version"] == 1
+        (repeat,) = [
+            e for e in c.get(base + "/events").json()["events"] if e["event_id"] == receipt["capture_id"]
+        ]
+        assert repeat["backfilled"] and repeat["sim_time_ms"] == 650
+        assert datetime.fromisoformat(repeat["captured_at"]) == captured
+        assert datetime.fromisoformat(repeat["received_at"]) > captured
+        exported = c.get(base + "/export").json()["findings"]
+        (frame,) = [f for f in exported if f["id"] == receipt["capture_id"]]
+        assert datetime.fromisoformat(frame["captured_at"]) == captured
+        assert len(c.get(base + "/findings").json()) == 2
+        assert len(c.get(base + "/commands").json()) == 1
+        assert [d["state"] for d in c.get(path).json()] == [
+            "open",
+            "approved",
+            "requested",
+            "accepted",
+            "applied",
+        ]
+    else:
+        assert c.get(base + "/commands").json() == []
+    result = c.get(base + "/export").json()["decisions"][-1]
+    assert (
+        result["state"]
+        == dict(repeat="applied", expire="expired", defer="deferred", close="closed_incomplete")[choice]
+    )
+    assert result["detail"]["coverage"] == "unverified"
+    if choice != "expire":
+        assert c.get(path, params={"revision": item["cursor"]}).json() == [item]
+        assert result["detail"]["actor"] == "operator"
+        frozen = c.get(base + "/export", params={"revision": item["cursor"]}).json()
+        assert frozen["decisions"] == [item] and len(frozen["findings"]) == 1
+        assert c.get(base + "/export?revision=999999").status_code == 409
+
+
+def test_side_by_side_site_install_and_incomplete_coverage(tmp_path, monkeypatch):
+    """Use a private installation so an upgrade cannot affect other active runs."""
+    import json
+    import shutil
+    from app import packs
+
+    root = tmp_path / "site"
+    shutil.copytree(SITE_DIR, root, ignore=shutil.ignore_patterns("trail-v2"))
+    inventory = packs.inventory()
+    manifest = root / "packs.json"
+    manifest.write_text(json.dumps({key: value for key, value in inventory.items() if key != "trail-v2"}))
+    monkeypatch.setattr(packs, "SITE_DIR", root)
+    with TestClient(app) as c:
+        assert c.post("/api/session", json={"role": "operator"}).status_code == 200
+        args = dict(name="Private trail exercise", site_id="trail", terrain_version="trail-v1")
+        m = c.post("/api/missions", json=args).json()
+        path = "/api/missions/" + m["id"]
+        run = c.post(path + "/runs", json={}).json()
+        base = "/api/runs/" + run["id"]
+        assert run["config"]["seed"] == 4101
+        assert run["config"]["site_hashes"] == inventory["trail-v1"]["files"]
+        new = dict(args, terrain_version="trail-v2")
+        assert c.post("/api/missions", json=new).status_code == 409
+        assert c.post("/api/missions", json=dict(args, site_id="culvert")).status_code == 409
+        shutil.copytree(SITE_DIR / "trail/trail-v2", root / "trail/trail-v2")
+        manifest.write_text(json.dumps(inventory))
+        assert c.post("/api/missions", json=new).json()["route"] != m["route"]
+        plan = dict(expected_revision=1, route=m["route"], scenario="gnss_degradation")
+        assert c.put(path + "/plan", json=plan).json()["terrain_version"] == "trail-v1"
+        assert c.get(base).json()["config"] == run["config"]
+        # The checkpoint has media but the corresponding pose is missing.
+        point = run["config"]["checkpoints"][1]
+        observation = envelope(
+            m,
+            run,
+            1,
+            2000,
+            "observation",
+            dict(
+                title=point["title"],
+                description=point["description"],
+                fixture=point["key"],
+                position=point["position"],
+            ),
+        )
+        # A co-timed measured pose and processed image still leave an obstructed view unresolved.
+        blocked = run["config"]["checkpoints"][0]
+        fix = envelope(m, run, 2, 6000)
+        fix["asset_id"] = blocked["asset_id"]
+        fix["payload"]["position"] = blocked["position"]
+        debris = envelope(
+            m,
+            run,
+            3,
+            6000,
+            "observation",
+            dict(
+                title=blocked["title"],
+                description=blocked["description"],
+                fixture=blocked["key"],
+                position=blocked["position"],
+            ),
+        )
+        debris["asset_id"] = blocked["asset_id"]
+        assert ingest(c, run, observation, fix, debris).status_code == 200
+        pending = c.get(base + "/export").json()["coverage"][0]
+        assert pending["decision"] == "open" and not pending["evidence_complete"]
+        for _ in range(64):
+            if not process_job():
+                break
+        finding = c.get(base + "/findings").json()[0]
+        assert c.get(finding["media"][0]["url"]).content == (root / "trail/trail-v1/crack.jpg").read_bytes()
+        with engine.begin() as db:
+            query(db, "UPDATE run SET state='completed' WHERE id=:rid", rid=run["id"])
+        report = c.get(base + "/export").json()
+        assert report["state"] == "completed" and report["terrain_version"] == "trail-v1"
+        assert [p["evidence_complete"] for p in report["coverage"]] == [False, False]
+        assert [p["image_and_fix_present"] for p in report["coverage"]] == [True, False]
+        assert report["coverage"][0]["assessment"] == "obscured · unverified"
+        for fmt in ("json", "text", "geojson"):
+            exported = c.get(base + "/export?format=" + fmt)
+            assert all(key in exported.text for key in ("trail-v1", "USDA NAIP", "USGS 3DEP"))
+        (root / "trail/trail-v1/heightmap.json").write_text("[]")
+        missing = c.post(path + "/runs", json={})
+        assert missing.status_code == 409 and "Restore site pack" in missing.text

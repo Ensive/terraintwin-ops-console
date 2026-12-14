@@ -38,3 +38,13 @@ test('a session capacity limit is visible and does not trigger a retry with anot
   await expect(establishSession()).rejects.toThrow('The demo is at capacity')
   expect(fetch).toHaveBeenCalledTimes(2)
 })
+
+test('team mode never provisions a demo operator for an expired cookie', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValue(new Response(null, { status: 401, headers: { 'X-Terrain-Mode': 'team' } }))
+  vi.stubGlobal('fetch', fetch)
+  const { TeamSignInRequired } = await import('./api')
+  await expect(establishSession()).rejects.toBeInstanceOf(TeamSignInRequired)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})

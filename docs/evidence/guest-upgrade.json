@@ -1,0 +1,47 @@
+{
+  "baseline": "099bf4ba99cd0b24731627eca13794637431b2ea",
+  "application": "c645b94c056c62b19154b28af8c8e7f34ff84e49",
+  "platform": "macOS arm64, OrbStack with amd64 release images, disposable HTTPS public profile",
+  "sealed_bytes": 16973545,
+  "backup_seconds": 7.57,
+  "restore_seconds": 46.88,
+  "restore_through_browser_seconds": 53,
+  "recording": {
+    "before": {
+      "schema": "0006",
+      "chrome": "159.0.8154.58",
+      "events": "900f03edbd840daf2f7538ac71556c1ebb70b88947d046c78a64fc622df93918",
+      "report": "ea7dc0d196843fb3185a00a4742d5dfb35a16b66b8719c15d2ba5db89b70da4d",
+      "cursor": 203,
+      "applied": 2,
+      "content_and_thumbnail": [
+        "a7e2bc388b6cd6f11c813ee753fb0b2f4d77be8eaa33123075fbbd62daee041c",
+        "470f9033a064d093b1c54dc4f32bc10e46affe8630300502260d33ddd26c284b"
+      ]
+    },
+    "restored-browser": {
+      "schema": "0006",
+      "chrome": "159.0.8154.58",
+      "events": "900f03edbd840daf2f7538ac71556c1ebb70b88947d046c78a64fc622df93918",
+      "report": "ea7dc0d196843fb3185a00a4742d5dfb35a16b66b8719c15d2ba5db89b70da4d",
+      "cursor": 203,
+      "applied": 2,
+      "content_and_thumbnail": [
+        "a7e2bc388b6cd6f11c813ee753fb0b2f4d77be8eaa33123075fbbd62daee041c",
+        "470f9033a064d093b1c54dc4f32bc10e46affe8630300502260d33ddd26c284b"
+      ]
+    },
+    "upgraded-browser": {
+      "schema": "0008",
+      "chrome": "159.0.8154.58",
+      "events": "900f03edbd840daf2f7538ac71556c1ebb70b88947d046c78a64fc622df93918",
+      "report": "ea7dc0d196843fb3185a00a4742d5dfb35a16b66b8719c15d2ba5db89b70da4d",
+      "cursor": 203,
+      "applied": 2,
+      "content_and_thumbnail": [
+        "a7e2bc388b6cd6f11c813ee753fb0b2f4d77be8eaa33123075fbbd62daee041c",
+        "470f9033a064d093b1c54dc4f32bc10e46affe8630300502260d33ddd26c284b"
+      ]
+    }
+  }
+}

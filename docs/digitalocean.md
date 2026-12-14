@@ -4,6 +4,10 @@ The production hostname is `terrain.ensive.dev`. A single persistent x86-64 Ubun
 
 The local HTTPS rehearsal of revision `b4ab8fc` migrated a fresh database to 0005 and passed both browser journeys in 14.7 seconds. Ten Docker samples across the seven running service containers ranged from 261 to 376 MiB during the journey. These measurements exclude the OS and Docker daemon and cover a single operator. A 1 GiB Basic Droplet with off-host image builds is the initial sizing recommendation. Check memory, free disk and response times again on the actual VM. [Public operating limits](../services/api/PUBLIC.md)
 
+## Release status on December 12, 2026
+
+The live stack served hardening revision `099bf4b` and reported schema 0006. [PR 11](https://github.com/Ensive/terraintwin-ops-console/pull/11) remains under review. The schema 0008 [application candidate](delivery.md) needs its own review, verified recovery point and rollout. Keep Vercel limited to DNS and the separate recorded preview.
+
 ## Live deployment verified December 9, 2026
 
 The public hostname resolves to the London Droplet `terraintwin-prod` at `188.166.153.191`. DigitalOcean supplied one Regular Basic 1 vCPU / 1 GiB / 25 GiB instance at a base price of $6/month. Vercel hosts the DNS zone. Caddy obtained the public Let's Encrypt certificate on the Droplet. The running images were built from `8121c9722d38fc9ca10ac9fb8dfcb3441061a345`, the head of the merged deployment PR. [Live console](https://terrain.ensive.dev) · [Deployment PR](https://github.com/Ensive/terraintwin-ops-console/pull/1)
@@ -23,7 +27,7 @@ An external client validated HTTPS and received a healthy schema 0005. Both Play
 
    The command builds Linux/amd64 release images on the deployment workstation, loads them on the Droplet, runs the database migration and seed, and waits for Compose startup. The remote release path is `~/.local/share/terraintwin/releases/<commit>`. Private settings live in the sibling `state/vm` directory. First startup creates independent database, S3, signing and source credentials. Subsequent releases reuse the files. Back them up alongside the volumes.
 
-5. From outside the Droplet check `https://terrain.ensive.dev/api/ready`. The update from release `8121c97` advances the expected schema from `0005` to `0006`. If rollback is needed, use the new release's migration tool to return to `0005` before restarting the old images. [Migration and rollback commands](../services/api/PUBLIC.md#network-accounting-and-migration)
+5. From outside the Droplet check `https://terrain.ensive.dev/api/ready`. Expect schema 0008 only after this release. Follow the [coordinated upgrade and rollback](operations.md#release-and-rollback), including the pre-deployment recovery check. The earlier 0005 rollback instructions apply only to the 0006 release.
 
    Run the following from the checked-out project with Chrome and the pinned UI dependencies installed:
 

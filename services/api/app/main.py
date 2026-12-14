@@ -20,18 +20,19 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
-from . import commands, contracts, events, guests, media, plans, security
+from . import commands, decisions, contracts, events, guests, media, packs, plans, security, team
 from .db import engine, query, one, rows, uid, log, correlation, audit, encode
 from .security import read, operate, edge
 from .telemetry import sink, tracer, span
 
 app = FastAPI(title="TerrainTwin simulator API", version="1.0")
+app.include_router(team.router)
 stats_lock = Lock()
 durations = deque(maxlen=1024)
 counts = Counter()
 ready_lock = Lock()
 ready_cache = {"until": 0.0, "ok": False}
-CURRENT_SCHEMA = "0006"
+CURRENT_SCHEMA = "0008"
 READY_TTL = 5
 
 
@@ -59,8 +60,8 @@ async def instrument(request: Request, call_next):
         origin = request.headers.get("origin")
         write = request.method not in ("GET", "HEAD", "OPTIONS")
         browser_write = write and not request.url.path.startswith("/api/edge/")
-        if (origin and (write or security.PUBLIC) and origin not in security.ORIGINS) or (
-            security.PUBLIC and browser_write and origin not in security.ORIGINS
+        if (origin and (write or security.PUBLIC or security.TEAM) and origin not in security.ORIGINS) or (
+            (security.PUBLIC or security.TEAM) and browser_write and origin not in security.ORIGINS
         ):
             response = JSONResponse({"detail": "Untrusted request origin"}, status_code=403)
         elif int(request.headers.get("content-length", "0")) > media.MAX_BYTES + 65536:
@@ -81,7 +82,9 @@ async def instrument(request: Request, call_next):
             durations.append(elapsed)
             counts[str(response.status_code)] += 1
         response.headers["X-Correlation-ID"] = cid
-        if security.PUBLIC:
+        if security.TEAM:
+            response.headers["X-Terrain-Mode"] = "team"
+        if security.PUBLIC or security.TEAM:
             response.headers["Cache-Control"] = "private, no-store"
         if request.method not in ("GET", "HEAD") or response.status_code >= 400:
             log("http", route=route, status=response.status_code, duration_ms=elapsed)
@@ -128,6 +131,8 @@ def ready():
 
 @app.post("/api/session")
 def login(req: contracts.Login, response: Response, request: Request):
+    if security.TEAM:
+        raise HTTPException(403, "Use team credentials")
     previous = None
     try:
         previous = security.session(request.cookies.get("terrain_session")).session_id
@@ -146,7 +151,9 @@ def login(req: contracts.Login, response: Response, request: Request):
                     sid=previous,
                 ).scalar()
             ):
-                return dict(role="operator", workspace="guest-" + previous, deployment="public")
+                return dict(
+                    role="operator", actor="operator", workspace="guest-" + previous, deployment="public"
+                )
             sid, workspace = guests.provision(db, guests.client_address(request.headers.get("x-real-ip")))
         else:
             sid, workspace = uid(), "riverside"
@@ -165,12 +172,17 @@ def login(req: contracts.Login, response: Response, request: Request):
         samesite="strict",
         max_age=60 * guests.SESSION_MINUTES if security.PUBLIC else 28800,
     )
-    return dict(role=req.role, workspace=workspace, deployment=security.MODE)
+    return dict(role=req.role, actor=req.role, workspace=workspace, deployment=security.MODE)
 
 
 @app.get("/api/session")
 def who(identity=Depends(read)):
-    return {"role": identity.role, "workspace": identity.workspace, "deployment": security.MODE}
+    return {
+        "role": identity.role,
+        "actor": identity.actor,
+        "workspace": identity.workspace,
+        "deployment": security.MODE,
+    }
 
 
 @app.post("/api/session/mode")
@@ -186,9 +198,16 @@ def session_mode(req: contracts.SessionMode, identity=Depends(read)):
 
 
 @app.get("/api/missions")
-def list_missions(identity=Depends(read)):
+def list_missions(
+    q: str = Query("", max_length=100),
+    site: str = "",
+    status: str = "",
+    after: str = "",
+    limit: int = Query(100, ge=1, le=100),
+    identity=Depends(read),
+):
     with engine.begin() as db:
-        return plans.missions(db, identity.workspace)
+        return plans.missions(db, identity.workspace, q=q, site=site, status=status, after=after, limit=limit)
 
 
 @app.get("/api/missions/{mid}")
@@ -200,8 +219,16 @@ def get_mission(mid: str, identity=Depends(read)):
 @app.post("/api/missions", status_code=201)
 def create(req: contracts.NewMission, identity=Depends(operate)):
     with security.mutation(identity) as db:
-        m = plans.create_mission(db, identity.workspace, req.name, req.route, req.scenario)
-        audit(db, identity.role, m["id"], "mission.create", "created")
+        m = plans.create_mission(
+            db,
+            identity.workspace,
+            req.name,
+            req.route,
+            req.scenario,
+            site_id=req.site_id,
+            terrain_version=req.terrain_version,
+        )
+        audit(db, identity.actor, m["id"], "mission.create", "created")
         return m
 
 
@@ -225,7 +252,17 @@ def start_run(mid: str, req: contracts.NewRun = contracts.NewRun(), identity=Dep
             raise HTTPException(
                 409, "This workspace has 32 active runs; finish or abort a run before creating another"
             )
+        one(
+            db,
+            "SELECT id FROM mission WHERE id=:mid AND workspace=:ws FOR SHARE",
+            mid=mid,
+            ws=identity.workspace,
+        )
         config = plans.mission(db, identity.workspace, mid)
+        if req.expected_revision is not None and req.expected_revision != config["revision"]:
+            raise HTTPException(409, "Plan changed; reload before launch")
+        if security.TEAM and req.source_mode != "deterministic":
+            raise HTTPException(403, "Team mode supports deterministic simulation only")
         if security.PUBLIC:
             if req.source_mode != "deterministic":
                 raise HTTPException(403, "Public visitors can start deterministic simulations only")
@@ -242,18 +279,29 @@ def start_run(mid: str, req: contracts.NewRun = contracts.NewRun(), identity=Dep
             ).scalar_one()
             config["guest_expires_at"] = expires.isoformat()
         run = events.new_run(db, config, source=req.source_mode)
-        audit(db, identity.role, run["id"], "run.create", "ready")
+        audit(db, identity.actor, run["id"], "run.create", "ready")
         if req.source_mode != "deterministic":
             commands.transition(db, run, "running", f"{req.source_mode} recording opened")
-            audit(db, identity.role, run["id"], "capture.start", req.source_mode)
+            audit(db, identity.actor, run["id"], "capture.start", req.source_mode)
         return run
 
 
 @app.get("/api/missions/{mid}/runs")
-def run_list(mid: str, identity=Depends(read)):
+def run_list(
+    mid: str, status: str = "", after: str = "", limit: int = Query(100, ge=1, le=100), identity=Depends(read)
+):
     with engine.begin() as db:
         plans.mission(db, identity.workspace, mid)
-        return rows(db, "SELECT * FROM run WHERE mission_id=:mid ORDER BY created_at DESC LIMIT 100", mid=mid)
+        return rows(
+            db,
+            """SELECT * FROM run WHERE mission_id=:mid AND (:status='' OR state=:status)
+            AND (:after='' OR (created_at,id)<(SELECT created_at,id FROM run WHERE id=:after AND mission_id=:mid))
+            ORDER BY created_at DESC,id DESC LIMIT :lim""",
+            mid=mid,
+            status=status,
+            after=after,
+            lim=limit,
+        )
 
 
 @app.get("/api/runs/{rid}")
@@ -271,7 +319,7 @@ def finish_capture(rid: str, identity=Depends(operate)):
             raise HTTPException(409, "This run uses simulator commands")
         if run["state"] != "completed":
             commands.transition(db, run, "completed", "Operator closed recording")
-            audit(db, identity.role, rid, "capture.finish", "completed")
+            audit(db, identity.actor, rid, "capture.finish", "completed")
         return run
 
 
@@ -279,6 +327,19 @@ def finish_capture(rid: str, identity=Depends(operate)):
 def snapshot(rid: str, identity=Depends(read)):
     with engine.begin() as db:
         return events.snapshot(db, events.get_run(db, rid, identity.workspace))
+
+
+@app.get("/api/runs/{rid}/decisions")
+def decision_history(rid: str, revision: int | None = None, identity=Depends(read)):
+    with engine.begin() as db:
+        return decisions.history(db, events.get_run(db, rid, identity.workspace), revision)
+
+
+@app.post("/api/runs/{rid}/decisions/{fid}")
+def resolve_decision(rid: str, fid: str, req: contracts.DecisionChoice, identity=Depends(operate)):
+    with security.mutation(identity) as db:
+        run = events.get_run(db, rid, identity.workspace, True)
+        return decisions.choose(db, run, identity, fid, req)
 
 
 @app.get("/api/runs/{rid}/commands")
@@ -324,7 +385,7 @@ def set_scenario(db, rid, req, identity):
         data=encode(flags),
     )
     if flags != run["scenario_flags"]:
-        audit(db, identity.role, rid, "local.scenario", encode(flags))
+        audit(db, identity.actor, rid, "local.scenario", encode(flags))
         run["scenario_flags"] = flags
         events.emit(db, run, "diagnostic", {"message": "Local scenario set " + encode(flags)})
         commands.settle(db, run)
@@ -335,23 +396,33 @@ def set_scenario(db, rid, req, identity):
 def edge_runs(
     source_mode: contracts.SourceMode = "deterministic", credential=Depends(security.source_identity)
 ):
-    if source_mode != credential or (security.PUBLIC and source_mode != "deterministic"):
+    if source_mode != credential or ((security.PUBLIC or security.TEAM) and source_mode != "deterministic"):
         raise HTTPException(403, "Credential does not match the requested telemetry source")
     with engine.begin() as db:
         return rows(
             db,
             """SELECT r.*,EXISTS(SELECT 1 FROM command c WHERE c.run_id=r.id AND c.status='accepted') pending_control
                 FROM run r JOIN mission m ON m.id=r.mission_id WHERE
-                ((:public_mode AND r.config ? 'guest_expires_at') OR (NOT :public_mode AND m.workspace='riverside'))
+                ((:public_mode AND r.config ? 'guest_expires_at') OR
+                 (:team_mode AND m.workspace LIKE 'team-%') OR
+                 (NOT :public_mode AND NOT :team_mode AND m.workspace='riverside'))
                 AND COALESCE(r.config->>'source_mode','deterministic')=:mode
                 AND r.state NOT IN ('completed','aborted') ORDER BY r.created_at""",
             mode=source_mode,
             public_mode=security.PUBLIC,
+            team_mode=security.TEAM,
         )
 
 
 def source_run(db, rid):
-    run = events.get_run(db, rid, None if security.PUBLIC else "riverside", lock=True)
+    run = events.get_run(db, rid, None if security.PUBLIC or security.TEAM else "riverside", lock=True)
+    if (
+        security.TEAM
+        and not query(
+            db, "SELECT 1 FROM mission WHERE id=:mid AND workspace LIKE 'team-%'", mid=run["mission_id"]
+        ).scalar()
+    ):
+        raise HTTPException(404, "Team recording unavailable")
     if security.PUBLIC and "guest_expires_at" not in run["config"]:
         raise HTTPException(404, "Visitor recording unavailable")
     return run
@@ -381,6 +452,8 @@ def control(rid: str, req: contracts.ControlPoll = contracts.ControlPoll()):
         events.simulator_only(run)
         if run["scenario_flags"]["link_down"]:
             raise HTTPException(503, "Edge command channel unavailable")
+        if run["state"] == "ready" and req.local_control_version == run["control_version"]:
+            query(db, "UPDATE run SET last_report_at=clock_timestamp() WHERE id=:rid", rid=rid)
         return commands.settle(db, run, poll=req)
 
 
@@ -440,8 +513,20 @@ def ingest(rid: str, req: contracts.Batch, credential=Depends(security.source_id
             if event.source_id == "authority":
                 raise HTTPException(422, "Reserved source ID")
         events.append_batch(db, run, [e.model_dump(mode="json") for e in req.events])
+        for event in req.events:
+            if mode == "deterministic" and event.type == "observation" and event.payload.fixture == "debris":
+                decisions.trigger(db, run, event)
         if mode != "deterministic" and run["state"] == "completed" and run["cursor"] != old_cursor:
             raise HTTPException(409, "Capture is closed to new observations")
+        if run["cursor"] > old_cursor:
+            report = max(e.captured_at for e in req.events)
+            query(
+                db,
+                """UPDATE run SET last_report_at=greatest(last_report_at,least(:report,clock_timestamp()))
+                    WHERE id=:rid""",
+                report=report,
+                rid=rid,
+            )
         events.flush(db, run)
         result = dict(
             acknowledged=[e.event_id for e in req.events],
@@ -478,6 +563,7 @@ def page(
 
 def live_page(rid, identity, after):
     with engine.begin() as db:
+        security.verify_team(db, identity)
         high = one(
             db,
             """SELECT r.cursor FROM run r JOIN mission m ON m.id=r.mission_id
@@ -541,11 +627,11 @@ def finding_list(rid: str, identity=Depends(read)):
 
 
 @app.patch("/api/findings/{fid}")
-def review(fid: str, req: contracts.Review, identity=Depends(operate)):
+def review(fid: str, req: contracts.Review, identity=Depends(security.review)):
     with security.mutation(identity) as db:
         media.scoped_finding(db, fid, identity.workspace)
         query(db, "UPDATE finding SET status=:status WHERE id=:fid", fid=fid, status=req.status)
-        audit(db, identity.role, fid, "finding.review", req.status)
+        audit(db, identity.actor, fid, "finding.review", req.status)
         return {"id": fid, "status": req.status}
 
 
@@ -597,7 +683,7 @@ def diagnostics(db, run):
         audit=rows(db, "SELECT * FROM audit WHERE target=:rid ORDER BY id DESC LIMIT 30", rid=rid),
     )
     # Process-wide timings would show every visitor's traffic to each guest.
-    if not security.PUBLIC:
+    if not (security.PUBLIC or security.TEAM):
         with stats_lock:
             timings = sorted(durations)
             report["http_counts"] = dict(counts)
@@ -613,20 +699,39 @@ def diag(rid: str, identity=Depends(read)):
 
 
 @app.get("/api/runs/{rid}/export")
-def export(rid: str, format: str = "json", identity=Depends(read)):
+def export(rid: str, format: str = "json", revision: int | None = Query(None, ge=0), identity=Depends(read)):
     with engine.begin() as db:
         run = events.get_run(db, rid, identity.workspace)
-        findings = media.findings(db, rid)
+        if revision is not None:
+            if revision > run["cursor"]:
+                raise HTTPException(409, "Recording revision unavailable")
+            run["cursor"] = revision
+            run["state"] = (
+                query(
+                    db,
+                    """SELECT body->'payload'->>'state' FROM event
+                WHERE run_id=:rid AND cursor<=:high AND type='mission_transition'
+                ORDER BY sim_time_ms DESC,cursor DESC LIMIT 1""",
+                    rid=rid,
+                    high=revision,
+                ).scalar()
+                or "ready"
+            )
+        findings = media.findings(db, rid, run["cursor"])
+        choices = decisions.history(db, run)
+        coverage = packs.coverage(db, run, choices)
         records = rows(
             db,
-            "SELECT body->'payload' payload,sim_time_ms,type FROM event WHERE run_id=:rid AND type IN ('link_state','gap') ORDER BY sim_time_ms,cursor",
+            """SELECT body->'payload' payload,sim_time_ms,type,source_id FROM event
+            WHERE run_id=:rid AND cursor<=:high AND type IN ('link_state','gap') ORDER BY sim_time_ms,cursor""",
             rid=rid,
+            high=run["cursor"],
         )
     intervals = []
     outage = None
     for rec in records:
         if rec["type"] == "gap":
-            intervals.append({"type": "permanent_gap", **rec["payload"]})
+            intervals.append({"type": "permanent_gap", "source_id": rec["source_id"], **rec["payload"]})
         elif not rec["payload"]["connected"] and outage is None:
             outage = rec["sim_time_ms"]
         elif rec["payload"]["connected"] and outage is not None:
@@ -640,9 +745,18 @@ def export(rid: str, format: str = "json", identity=Depends(read)):
         route_version=run["config"]["revision"],
         route=run["config"]["route"],
         findings=findings,
+        decisions=choices,
+        revision=run["cursor"],
         outage_intervals=intervals,
         source_mode=events.source_mode(run),
-        provenance=events.SOURCE_PROVENANCE[events.source_mode(run)],
+        site_id=run["config"].get("site_id", "riverside-bridge"),
+        terrain_version=run["config"]["terrain_version"],
+        scenario=run["config"]["scenario"],
+        seed=run["config"].get("seed"),
+        briefing=run["config"].get("briefing"),
+        criteria=run["config"].get("criteria"),
+        coverage=coverage,
+        provenance=run["config"].get("attribution", events.SOURCE_PROVENANCE[events.source_mode(run)]),
         caveat="Route completion does not validate inspection coverage. Uncertainty radii are illustrative. Missing observations provide no coverage evidence.",
     )
     if format == "text":
@@ -651,9 +765,23 @@ def export(rid: str, format: str = "json", identity=Depends(read)):
                 [
                     f"{run['config']['name']} — inspection summary",
                     f"Run {rid} • {run['state']} • route revision {summary['route_version']}",
+                    f"{summary['site_id']} / {summary['terrain_version']} · {summary['scenario']}",
                     summary["provenance"],
+                    *(
+                        [f"Seed {summary['seed']} · {summary['briefing']}", summary["criteria"]]
+                        if summary["seed"]
+                        else []
+                    ),
+                    *[f"{i['checkpoint']} · {i['assessment']}" for i in coverage],
                     summary["caveat"],
                     f"{len(findings)} observations",
+                    *[
+                        f"{i['sim_time_ms']}ms · {i['recorded_at'].isoformat()} · {i['state']} · "
+                        f"{i['detail']['trigger']} · {i['detail'].get('actor', 'simulator')} · "
+                        f"{i['detail'].get('rationale', '')} · {i['detail'].get('reason', '')} · "
+                        f"{' / '.join(i['detail']['options'].values())}"
+                        for i in choices
+                    ],
                     *[
                         f"{f['sim_time_ms'] / 1000:.1f}s • {f['asset_id']} • {f['title']} • {f['status']} • "
                         + ", ".join(m["url"] for m in f["media"])

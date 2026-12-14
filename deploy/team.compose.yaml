@@ -1,0 +1,16 @@
+# Apply after the VM overlay, on a dedicated host with separate credentials and volumes.
+x-team: &team
+  DEMO_MODE: team
+  TEAM_PROVIDER: postgres
+  TEAM_KEY: ${TEAM_KEY:?provide an independent random team credential key}
+  ALLOWED_ORIGINS: ${VM_PUBLIC_ORIGIN:?provide the exact team HTTPS origin}
+services:
+  init:
+    environment: *team
+  api:
+    environment: *team
+  worker:
+    environment: *team
+  gateway:
+    environment:
+      SITE_HOST: ${VM_HOSTNAME:?provide the team hostname}

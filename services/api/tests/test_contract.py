@@ -131,3 +131,26 @@ def test_request_address_state_stays_bounded_and_expires(monkeypatch):
         assert list(guests._edge_external) == ["192.0.2.100"]
     finally:
         guests.reset_admission()
+
+
+def test_team_settings_are_explicit(monkeypatch):
+    from app import security
+
+    monkeypatch.setattr(security, "MODE", "team")
+    monkeypatch.setattr(security, "TEAM", True)
+    monkeypatch.setattr(security, "TOKEN", "a" * 40)
+    monkeypatch.setattr(security, "SECRET", "b" * 40)
+    monkeypatch.setattr(security, "TEAM_KEY", "c" * 40)
+    monkeypatch.setattr(security, "ORIGINS", {"https://team.example"})
+    monkeypatch.delenv("TEAM_PROVIDER", raising=False)
+    with pytest.raises(RuntimeError):
+        security.validate_settings()
+    monkeypatch.setenv("TEAM_PROVIDER", "postgres")
+    security.validate_settings()
+    monkeypatch.setattr(security, "TEAM_KEY", "")
+    with pytest.raises(RuntimeError):
+        security.validate_settings()
+    monkeypatch.setattr(security, "TEAM_KEY", "c" * 40)
+    monkeypatch.setattr(security, "ORIGINS", {"http://team.example"})
+    with pytest.raises(RuntimeError):
+        security.validate_settings()

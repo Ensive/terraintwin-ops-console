@@ -4,7 +4,7 @@ set -euo pipefail
 export DEMO_PORT=${VERIFY_PORT:-4181}
 compose=(docker compose -p terraintwin-verify -f "$PWD/compose.yaml")
 trap 'if [[ $? != 0 ]]; then "${compose[@]}" logs --tail=100 init api objects web; fi; "${compose[@]}" down -v' EXIT
-"${compose[@]}" up --build -d
+"${compose[@]}" up --build --wait --wait-timeout 240
 endpoint=$("${compose[@]}" port web 80)
 python3 scripts/ready.py "$endpoint"
 "${compose[@]}" run --rm --no-deps -T \

@@ -4,15 +4,23 @@
       "additionalProperties": false,
       "properties": {
         "action": {
-          "enum": [
-            "start",
-            "hold",
-            "resume",
-            "return_home",
-            "abort"
+          "anyOf": [
+            {
+              "enum": [
+                "start",
+                "hold",
+                "resume",
+                "return_home",
+                "abort"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "repeat_capture",
+              "type": "string"
+            }
           ],
-          "title": "Action",
-          "type": "string"
+          "title": "Action"
         },
         "command_id": {
           "maxLength": 128,

@@ -1,0 +1,277 @@
+{
+  "job": "https://github.com/Ensive/terraintwin-ops-console/actions/runs/49039859821/job/150843404189",
+  "drills": {
+    "date": "2026-12-12T23:25:39.581Z",
+    "revision": "c1601c31dc080ebce2e9aefad98ae316d2bd385f",
+    "dirty": false,
+    "chrome": "158.0.8127.88",
+    "schema": "0008",
+    "run": "50d06128-afe3-474e-882d-43cebf361e2a",
+    "pack": "riverside-v1",
+    "gnss": {
+      "pose": "last known \u00b7 fix age 0.6 s \u00b7 \u00b111.5 m",
+      "link": "Available"
+    },
+    "edgeStopped": {
+      "link": "Stale",
+      "queue": "0",
+      "stream": "Stream connected",
+      "apiReady": true
+    },
+    "browserPaused": {
+      "stream": "Stream disconnected",
+      "link": "Available",
+      "pose": "gnss \u00b7 fix age 0.9 s \u00b7 \u00b11.5 m"
+    },
+    "recovery": {
+      "link": "Available",
+      "duplicates": 2,
+      "permanent_loss": 0,
+      "backfilled": 167
+    },
+    "overflow": {
+      "run": "3ba76bfd-0fd6-42bc-864e-3346ef464f30",
+      "loss": "238",
+      "link": "Available",
+      "stream": "Stream connected",
+      "gap": "Permanent gap \u00b7 riverside-edge \u00b7 12050\u201318550 ms \u00b7 238 records lost",
+      "atGap": "Missing evidence \u00b7 riverside-edge \u00b7 12050\u201318550 ms \u00b7 238 records lost. Positions are last known. Continuous route or inspection coverage cannot be confirmed."
+    }
+  },
+  "visible_seek": {
+    "rid": "e26547f5-7da1-460e-bb92-80be8521808b",
+    "ready": {
+      "ok": true,
+      "schema": "0008"
+    },
+    "revision": "c1601c31dc080ebce2e9aefad98ae316d2bd385f",
+    "dirty": false,
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "logical": 4,
+    "memory": 16759279616,
+    "os": "7.0.0-1020-azure",
+    "chrome": "158.0.8127.88",
+    "events": 100000,
+    "assets": 2,
+    "hz": 20,
+    "warmup": 5,
+    "p95": 99.29999999998836,
+    "passed": true,
+    "samples": [
+      {
+        "ms": 766219,
+        "elapsed": 97.39999999999418
+      },
+      {
+        "ms": 1708215,
+        "elapsed": 65.09999999997672
+      },
+      {
+        "ms": 537099,
+        "elapsed": 80.30000000001746
+      },
+      {
+        "ms": 1479095,
+        "elapsed": 65.19999999998254
+      },
+      {
+        "ms": 307979,
+        "elapsed": 99.29999999998836
+      },
+      {
+        "ms": 1249975,
+        "elapsed": 72.79999999998836
+      },
+      {
+        "ms": 2191931,
+        "elapsed": 64.60000000000582
+      },
+      {
+        "ms": 1020815,
+        "elapsed": 66.60000000000582
+      },
+      {
+        "ms": 1962811,
+        "elapsed": 79.10000000000582
+      },
+      {
+        "ms": 791695,
+        "elapsed": 83.5
+      },
+      {
+        "ms": 1733691,
+        "elapsed": 64.30000000001746
+      },
+      {
+        "ms": 562574,
+        "elapsed": 80.40000000002328
+      },
+      {
+        "ms": 1504531,
+        "elapsed": 113.10000000000582
+      },
+      {
+        "ms": 333454,
+        "elapsed": 66.39999999999418
+      },
+      {
+        "ms": 1275411,
+        "elapsed": 79.30000000001746
+      },
+      {
+        "ms": 2217407,
+        "elapsed": 64.20000000001164
+      },
+      {
+        "ms": 1046290,
+        "elapsed": 81
+      },
+      {
+        "ms": 1988247,
+        "elapsed": 65.10000000000582
+      },
+      {
+        "ms": 817170,
+        "elapsed": 97.5
+      },
+      {
+        "ms": 1759127,
+        "elapsed": 64.5
+      },
+      {
+        "ms": 588010,
+        "elapsed": 80.79999999998836
+      },
+      {
+        "ms": 1530006,
+        "elapsed": 81
+      },
+      {
+        "ms": 358890,
+        "elapsed": 80.5
+      },
+      {
+        "ms": 1300886,
+        "elapsed": 81.19999999998254
+      },
+      {
+        "ms": 2242843,
+        "elapsed": 65.20000000001164
+      },
+      {
+        "ms": 1071726,
+        "elapsed": 64.19999999998254
+      },
+      {
+        "ms": 2013722,
+        "elapsed": 82
+      },
+      {
+        "ms": 842606,
+        "elapsed": 96.39999999999418
+      },
+      {
+        "ms": 1784602,
+        "elapsed": 81.19999999998254
+      },
+      {
+        "ms": 613486,
+        "elapsed": 64.39999999999418
+      },
+      {
+        "ms": 1555442,
+        "elapsed": 80.79999999998836
+      },
+      {
+        "ms": 384365,
+        "elapsed": 65.10000000000582
+      },
+      {
+        "ms": 1326322,
+        "elapsed": 97.29999999998836
+      },
+      {
+        "ms": 2268318,
+        "elapsed": 65
+      },
+      {
+        "ms": 1097202,
+        "elapsed": 97.30000000001746
+      },
+      {
+        "ms": 2039158,
+        "elapsed": 95
+      },
+      {
+        "ms": 868081,
+        "elapsed": 132.19999999998254
+      },
+      {
+        "ms": 1810038,
+        "elapsed": 78.79999999998836
+      },
+      {
+        "ms": 638961,
+        "elapsed": 64.80000000001746
+      },
+      {
+        "ms": 1580918,
+        "elapsed": 80.69999999998254
+      },
+      {
+        "ms": 409801,
+        "elapsed": 65.20000000001164
+      },
+      {
+        "ms": 1351797,
+        "elapsed": 97
+      },
+      {
+        "ms": 180681,
+        "elapsed": 65.20000000001164
+      },
+      {
+        "ms": 1122677,
+        "elapsed": 97.20000000001164
+      },
+      {
+        "ms": 2064634,
+        "elapsed": 66
+      },
+      {
+        "ms": 893517,
+        "elapsed": 79.5
+      },
+      {
+        "ms": 1835513,
+        "elapsed": 65.09999999997672
+      },
+      {
+        "ms": 664397,
+        "elapsed": 97.09999999997672
+      },
+      {
+        "ms": 1606393,
+        "elapsed": 64.89999999999418
+      },
+      {
+        "ms": 435277,
+        "elapsed": 81
+      }
+    ]
+  },
+  "same_engine_restore": {
+    "cursor": 152,
+    "applied": 2,
+    "observed_lost_events": 0,
+    "events_sha256": "95ddc5cb086d1df5fd0275c82939d6d1797519d09db953edb7e67c470cdcfcd1",
+    "checkpoint_sha256": "d3ef49905d33e0a0dd10db16261ca3ba24e3058642fa0125aaf7ad1068d7e778",
+    "summary_sha256": "a63b63c2853caaea1fc1f077dc278f9d666a266ad8abc08b3cd4505f0c9e6486",
+    "content_sha256": "a7e2bc388b6cd6f11c813ee753fb0b2f4d77be8eaa33123075fbbd62daee041c",
+    "thumbnail_sha256": "470f9033a064d093b1c54dc4f32bc10e46affe8630300502260d33ddd26c284b",
+    "backup_s": 8.73,
+    "restore_s": 42.68,
+    "sealed_bytes": 49172417,
+    "through_playback_s": 46
+  }
+}

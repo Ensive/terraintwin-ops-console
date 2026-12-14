@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronFirst, ChevronLast, Pause, Play } from 'lucide-react'
 import { pauseReplay, playReplay, setReplay, type Frame } from '../data/telemetry'
+import { lossLabel } from '../data/model'
 import { timecode, type Finding, type Run } from './models'
 export function Playback({
   frame,
@@ -56,15 +57,28 @@ export function Playback({
           <ChevronLast size={15} />
         </button>
         <time>{timecode(frame.timeMs)}</time>
-        <input
-          type="range"
-          min={0}
-          step={50}
-          max={Math.max(1, frame.durationMs)}
-          value={frame.timeMs}
-          aria-label="Replay time"
-          onChange={(e) => setReplay(Number(e.target.value))}
-        />
+        <div className="scrubber">
+          {frame.losses.map((g) => (
+            <i
+              key={g.id}
+              title={lossLabel(g)}
+              style={{
+                left: (g.start / Math.max(1, frame.durationMs)) * 100 + '%',
+                width: ((g.end - g.start) / Math.max(1, frame.durationMs)) * 100 + '%',
+              }}
+            />
+          ))}
+          <input
+            type="range"
+            min={0}
+            step={1}
+            max={Math.max(1, frame.durationMs)}
+            value={frame.timeMs}
+            aria-label="Replay time"
+            aria-valuetext={frame.timeMs.toFixed(0) + ' ms'}
+            onChange={(e) => setReplay(Number(e.target.value))}
+          />
+        </div>
         <time>{timecode(frame.durationMs)}</time>
         <select
           aria-label="Playback speed"
@@ -81,6 +95,31 @@ export function Playback({
             </option>
           ))}
         </select>
+      </div>
+      {frame.losses.length > 0 && (
+        <div className="loss-list">
+          {frame.losses.map((g) => (
+            <button
+              key={g.id}
+              onClick={() => {
+                pauseReplay()
+                setReplay(g.start)
+              }}
+            >
+              Permanent gap · {lossLabel(g)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div role="status">
+        {frame.losses
+          .filter((g) => g.start <= frame.timeMs && frame.timeMs <= g.end)
+          .map((g) => (
+            <p className="gap-warning" key={g.id}>
+              Missing evidence · {lossLabel(g)}. Positions are last known. Continuous route or inspection
+              coverage cannot be confirmed.
+            </p>
+          ))}
       </div>
       <p>
         Event-time reconstruction includes received backfill. Revision {frame.replayRevision ?? '—'} ·{' '}

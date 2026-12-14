@@ -58,6 +58,12 @@ services:
   worker:
     <<: *api
     command: python -m app.worker
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.worker_health"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
     depends_on:
       api: {condition: service_healthy}
   edge:

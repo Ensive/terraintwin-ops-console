@@ -1,0 +1,144 @@
+{
+  "measured_utc": "2026-12-12",
+  "measurement": "Repeated build with Python 3.12.7, rasterio 1.4.3, numpy 2.2.6, Pillow 11.3.0, macOS arm64",
+  "source_crs": "EPSG:26918",
+  "source_footprint_crs": "EPSG:4326",
+  "vertical_datum": "NAVD88 metres",
+  "sha256_inventory": "apps/operator-ui/public/site/packs.json",
+  "inputs": {
+    "dem": {
+      "title": "USGS 1 Meter 18 x46y444 PA_17County_D24",
+      "source_url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/PA_17County_D24/TIFF/USGS_1M_18_x46y444_PA_17County_D24.tif",
+      "metadata_url": "https://thor-f5.er.usgs.gov/ngtoc/metadata/waf/elevation/1_meter/geotiff/PA_17County_D24/USGS_1M_18_x46y444_PA_17County_D24.xml",
+      "footprint": {
+        "minX": -75.46935386699994,
+        "maxX": -75.35155443499997,
+        "minY": 40.01925900900005,
+        "maxY": 40.109769060000076
+      },
+      "pixel_size_m": 1,
+      "no_data": -999999,
+      "metadata_range": [
+        "2024-04-14",
+        "2025-04-02"
+      ],
+      "publication": "2026-10-23",
+      "sha256": "013ac8efaba9991b5bb71fd949a550049ade55f5de0769b47c066cbcf5ec361f"
+    },
+    "naip": {
+      "title": "pa_m_4007561_nw_18_060_20220517",
+      "source_url": "https://naipeuwest.blob.core.windows.net/naip/v002/pa/2022/pa_060cm_2022/40075/m_4007561_nw_18_060_20220517.tif",
+      "metadata_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/pa_m_4007561_nw_18_060_20220517",
+      "footprint": [
+        -75.50283,
+        40.060401,
+        -75.434734,
+        40.127055
+      ],
+      "pixel_size_m": 0.6,
+      "acquired": "2022-05-17T16:00:00Z",
+      "sha256": "58757bf9fd03ceccfac1a6599bce0275273aa0baa5915d760a6b442649ce4c8c"
+    }
+  },
+  "packs": {
+    "trail-v1": {
+      "seed": 4101,
+      "bounds": [
+        [
+          -75.45252286673865,
+          40.092331504209035
+        ],
+        [
+          -75.44547713326135,
+          40.096068495790966
+        ]
+      ],
+      "origin": [
+        -75.449,
+        40.0942
+      ],
+      "origin_navd88_m": 60.625134,
+      "bytes": 410016,
+      "checks": [
+        {
+          "lon": -75.450174289,
+          "lat": 40.093840674,
+          "native_m": 69.15344,
+          "model_m": 69.08313
+        },
+        {
+          "lon": -75.447825711,
+          "lat": 40.094559326,
+          "native_m": 55.18522,
+          "model_m": 55.08913
+        }
+      ]
+    },
+    "trail-v2": {
+      "seed": 4102,
+      "bounds": [
+        [
+          -75.45202286673864,
+          40.092331504209035
+        ],
+        [
+          -75.44497713326135,
+          40.096068495790966
+        ]
+      ],
+      "origin": [
+        -75.4485,
+        40.0942
+      ],
+      "origin_navd88_m": 57.896156,
+      "bytes": 402248,
+      "checks": [
+        {
+          "lon": -75.449674289,
+          "lat": 40.093840674,
+          "native_m": 65.89042,
+          "model_m": 65.89416
+        },
+        {
+          "lon": -75.447325711,
+          "lat": 40.094559326,
+          "native_m": 54.95853,
+          "model_m": 54.99816
+        }
+      ]
+    },
+    "culvert-v1": {
+      "seed": 7101,
+      "bounds": [
+        [
+          -75.45252284085643,
+          40.09183150420903
+        ],
+        [
+          -75.44547715914356,
+          40.095568495790964
+        ]
+      ],
+      "origin": [
+        -75.449,
+        40.0937
+      ],
+      "origin_navd88_m": 63.178768,
+      "bytes": 407927,
+      "checks": [
+        {
+          "lon": -75.45017428,
+          "lat": 40.093340674,
+          "native_m": 76.0705,
+          "model_m": 76.08777
+        },
+        {
+          "lon": -75.44782572,
+          "lat": 40.094059326,
+          "native_m": 57.61315,
+          "model_m": 57.58377
+        }
+      ]
+    }
+  }
+}

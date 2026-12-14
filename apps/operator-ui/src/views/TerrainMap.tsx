@@ -12,14 +12,17 @@ import {
   useMap,
 } from 'react-leaflet'
 import L from 'leaflet'
+import { siteAsset } from '../features/sites'
 import 'leaflet/dist/leaflet.css'
 import { Crosshair, Layers3, Minus, Plus } from 'lucide-react'
 import { fromLeaflet, toLeaflet } from '../geo'
 import type { Finding, Point, Site } from '../features/models'
+import { lastKnown } from '../data/model'
 import type { useTelemetry } from '../data/telemetry'
 
 type Assets = ReturnType<typeof useTelemetry>['assets']
 export interface TerrainProps {
+  replayMs?: number
   site: Site
   route: Point[]
   assets: Assets
@@ -60,12 +63,19 @@ function AssetPin({
   selected: boolean
   onAsset: (id: string) => void
 }) {
+  const stale = lastKnown(asset)
   const icon = useMemo(() => {
     const glyph = document.createElement('span')
     glyph.innerHTML = asset.id === 'uav-01' ? aircraft : rover
     glyph.style.transform = `rotate(${asset.heading}deg)`
-    return symbol(glyph, 'asset-icon ' + (asset.id === 'uav-01' ? 'air' : 'ground') + (selected ? ' selected' : ''))
-  }, [asset.id, selected, asset.heading])
+    return symbol(
+      glyph,
+      'asset-icon ' +
+        (asset.id === 'uav-01' ? 'air' : 'ground') +
+        (selected ? ' selected' : '') +
+        (stale ? ' last-known' : ''),
+    )
+  }, [asset.id, selected, asset.heading, stale])
   return (
     <>
       <Circle
@@ -73,7 +83,7 @@ function AssetPin({
         radius={asset.uncertainty}
         interactive={false}
         pathOptions={{
-          color: asset.quality === 'gnss' ? '#d8fb86' : '#f3bf70',
+          color: !stale && asset.quality === 'gnss' ? '#d8fb86' : '#f3bf70',
           fillOpacity: 0.13,
           weight: 1,
         }}
@@ -86,11 +96,35 @@ function AssetPin({
         title={asset.id.toUpperCase()}
       >
         <Tooltip direction="right">
-          {asset.id.toUpperCase()} · {asset.quality}
+          {asset.id.toUpperCase()} · {stale ? 'last known' : asset.quality}
         </Tooltip>
       </Marker>
     </>
   )
+}
+export function LastPositions({ assets }: { assets: Assets }) {
+  const affected = Object.values(assets).filter(lastKnown)
+  if (!affected.length) return null
+  return (
+    <div className="last-positions">Last known · {affected.map((a) => a.id.toUpperCase()).join(' / ')}</div>
+  )
+}
+
+function MapPaint({ time }: { time?: number }) {
+  const map = useMap()
+  useEffect(() => {
+    if (time === undefined) return
+    const node = map.getContainer()
+    // Leaflet applies marker updates in passive effects. Allow a paint
+    // after they have all committed before acknowledging this replay seek.
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => {
+        node.dataset.renderMs = String(time)
+      })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [map, time])
+  return null
 }
 function MapTools({ site }: { site: Site }) {
   const map = useMap()
@@ -121,6 +155,7 @@ function MapTools({ site }: { site: Site }) {
   )
 }
 const Labels = memo(function Labels({ site }: { site: Site }) {
+  if (!site.bridge) return null
   const center = site.origin
   const labels: [string, Point, string][] = [
     [
@@ -156,6 +191,7 @@ export default memo(function TerrainMap({
   onAsset,
   onFinding,
   edit,
+  replayMs,
 }: TerrainProps) {
   const [layerMenu, setLayerMenu] = useState(false)
   const [layers, setLayers] = useState({
@@ -170,6 +206,7 @@ export default memo(function TerrainMap({
   return (
     <div className="terrain-map">
       <MapContainer
+        key={site.version}
         bounds={bounds}
         boundsOptions={{ padding: [16, 16] }}
         minZoom={14}
@@ -180,7 +217,12 @@ export default memo(function TerrainMap({
         attributionControl={false}
         scrollWheelZoom={false}
       >
-        <ImageOverlay url="/site/terrain.jpg" bounds={rasterBounds} />
+        <ImageOverlay url={'/site/' + siteAsset(site, 'terrain.jpg')} bounds={rasterBounds} />
+        {site.structures?.map((s) => (
+          <Polygon key={s.name} positions={s.footprint.map(toLeaflet)} pathOptions={{ color: '#ffd78e' }}>
+            <Tooltip>{s.name}</Tooltip>
+          </Polygon>
+        ))}
         {layers.points &&
           site.findings.map((point, index) => (
             <CircleMarker
@@ -270,7 +312,9 @@ export default memo(function TerrainMap({
         ))}
         <ScaleControl position="bottomleft" imperial={false} />
         <MapTools site={site} />
+        <MapPaint time={replayMs} />
       </MapContainer>
+      <LastPositions assets={assets} />
       <div className="map-layers">
         <button aria-expanded={layerMenu} onClick={() => setLayerMenu(!layerMenu)}>
           <Layers3 size={14} />

@@ -1,5 +1,11 @@
 # Release ledger
 
+## 12 December 2026 · Inspection release candidate
+
+[PR 13](https://github.com/Ensive/terraintwin-ops-console/pull/13) builds on the deployed PR 11 revision. It covers control integrity, degraded indications, versions and revisions, inspection decisions, role checks and recovery tooling. The [delivery ledger](delivery.md) records regression findings and measurements. Production remains at 0006. The [access proposal](https://github.com/Ensive/terraintwin-ops-console/pull/12) is separate. Owner approval of SSH changes, storage, key custody and pilot targets remains pending.
+
+## Historical implementation
+
 December 6, 2026. This repository began empty. The [requirement matrix](verification.md) links each release requirement to code and executed evidence. Execution modes are deterministic simulator, recorded event-time replay and the separately gated robotics profiles.
 
 | UTC | Decision or completed check |

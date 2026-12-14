@@ -1,5 +1,11 @@
 # Release evidence
 
+## Candidate on schema 0008
+
+Consult the [current acceptance and measurements](delivery.md) for tested commits, limits and release state. TT-05 and TT-09 now have a [real offline click, delayed snapshot and lost response test](../apps/operator-ui/tests/control.spec.ts), [durable checkpoint rejection and restart tests](../services/simulator-edge/tests/test_edge.py) and [independent device, stream and loss drills](../apps/operator-ui/tests/degradation-drill.mjs). See [operator instructions](operator-drills.md), [terrain provenance](site-packs.md) and [pilot gates](recovery.md).
+
+## Historical evidence
+
 This page preserves the original implementation matrix and measured runs. A subsequent three-reviewer assessment reproduced failures in command handling and historical display, and identified gaps in readiness and performance evidence. Core and expanded acceptance remain open. [Current requirement dispositions and reproduction details](independent-review.md)
 
 | Requirement | Original test verdict | Implementation | Evidence from the implementation pass |

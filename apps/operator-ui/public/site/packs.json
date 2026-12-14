@@ -1,0 +1,43 @@
+{
+  "riverside-v1": {
+    "id": "riverside-bridge",
+    "files": {
+      "crack.jpg": "e50bc5ea755db12aadf04c400ceed10b8a01dd1c312fdade66ca91336c75ed0d",
+      "debris.jpg": "a7e2bc388b6cd6f11c813ee753fb0b2f4d77be8eaa33123075fbbd62daee041c",
+      "heightmap.json": "4d9071be9ab65a9673df6438810beb5f0d599983fe63a3dfec798ca1c3ba7579",
+      "sensor.jpg": "431b97fbdd391a0ccdee1070ded76764b199401ad5248c099620ae66151ef44a",
+      "site.json": "4549b286ed07360385c170d3e8f9fe9f918130b3dae186b7f031faead44acc46",
+      "terrain.jpg": "e89d54f3ad06e215b17939ec9d09e4f9a467ef1dc0e2f1ee6049b9d8e3420df0"
+    }
+  },
+  "trail-v1": {
+    "id": "trail",
+    "files": {
+      "crack.jpg": "8128f990df338353f0f7e36c93c6a109e232de3f5a7273ef856d9506a4a7d225",
+      "debris.jpg": "9eb7a1e70d55fd8ffe210505089341a9dc5ce456b3b274bfaa1b6fd6cb427b25",
+      "heightmap.json": "4638d3946d48bdae4e01b80d8c28cd138c71e2e95665944c2c13e4644999ca9d",
+      "site.json": "b43dc193b87700b8ec4991c4ce5d23d5b53956e56dd4f7773dba38a02e9a5e8a",
+      "terrain.jpg": "b4782083dcae7aaa5c29c73f3c78d6ed5c8c70477ca564e39d2760c451c21d14"
+    }
+  },
+  "trail-v2": {
+    "id": "trail",
+    "files": {
+      "crack.jpg": "c98699db667d40cc00a2da7a0fcc9ab6b3e6551a5f22ab8940ba82b741938975",
+      "debris.jpg": "692c994e0cca6e5dc68873ad48a4a939da61157d06bf6f70f010ebf42b5ab313",
+      "heightmap.json": "70195e308af5cc37dbc2f91dab382e9f17f4596a5ea335d8aa0b157fc105ede8",
+      "site.json": "635964fa0e3f3ffaf878c6d956a65b26f05da1ccbec5ca40d1508403c4c6219f",
+      "terrain.jpg": "cefba83b82beb316bb0f1b493a7b87510dffe5a6d7eb73225ab9d8aa4902af58"
+    }
+  },
+  "culvert-v1": {
+    "id": "culvert",
+    "files": {
+      "crack.jpg": "c3f9e91aef4991681bc6acc2d812cd2af8e7b400932b220ac97f051f6cc09c58",
+      "debris.jpg": "e182ca9ab30756043ce2d0ffed2668173a53d61344c00e444e5e46373b9c442c",
+      "heightmap.json": "04a898d3dbfa85382975678daae89d40c4d364615e84bddf17f8cc31d8913d52",
+      "site.json": "8903d9e293b605a65eeb636dbadd6a79674c5e664625a1337e86e39fbd5e2a01",
+      "terrain.jpg": "a2c40ed6ec1efccf2b5932bd275fdb779096ccb07d15a827aac23b54bd2ed1ac"
+    }
+  }
+}

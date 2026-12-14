@@ -3,6 +3,7 @@ import { readCache, writeCache } from './cache'
 import { canonical } from './validate'
 import { SourceSequences } from './sequences'
 import { canUseDownloadedHistory } from './network'
+let allowCache = true
 let sequences = new SourceSequences()
 let displayBacklog = 0
 
@@ -246,7 +247,7 @@ async function load(token: number) {
     let events: Recorded[] = [],
       revision = 0,
       cacheNote: string | null = null
-    const cached = await readCache(id).catch(() => undefined)
+    const cached = allowCache ? await readCache(id).catch(() => undefined) : undefined
     try {
       const snapshot = await json('/snapshot', signal, 3)
       revision = snapshot.revision
@@ -266,7 +267,7 @@ async function load(token: number) {
           if (events.length > 200000) throw new Error('Recording exceeds local replay limit')
         }
         try {
-          await writeCache({
+          if (allowCache) await writeCache({
             run: id,
             revision,
             schema: 1,
@@ -297,6 +298,7 @@ self.onmessage = ({ data }) => {
       break
     case 'init':
       id = data.id
+      allowCache = data.allowCache !== false
       if (data.recording) void loadBundled(data.recording.url, data.recording.revision, data.recording.startMs)
       else void connect()
       break
