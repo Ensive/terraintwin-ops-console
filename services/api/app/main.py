@@ -29,6 +29,10 @@ app = FastAPI(title="TerrainTwin simulator API", version="1.0")
 stats_lock = Lock()
 durations = deque(maxlen=1024)
 counts = Counter()
+ready_lock = Lock()
+ready_cache = {"until": 0.0, "ok": False}
+CURRENT_SCHEMA = "0006"
+READY_TTL = 5
 
 
 @app.middleware("http")
@@ -38,9 +42,15 @@ async def instrument(request: Request, call_next):
     start = time.monotonic()
     admitted = False
     try:
-        if security.PUBLIC and not request.url.path.startswith("/api/edge/"):
-            admitted = guests.start_request()
-            if not admitted:
+        path = request.url.path
+        if security.PUBLIC and path != "/api/health":
+            address = guests.client_address(request.headers.get("x-real-ip"))
+            if path.startswith("/api/edge/"):
+                allowed = guests.start_edge(address)
+            else:
+                allowed = guests.start_request(address)
+                admitted = allowed
+            if not allowed:
                 return JSONResponse(
                     {"detail": "Public demo request capacity reached"},
                     status_code=429,
@@ -87,18 +97,33 @@ def health():
     return {"ok": True}
 
 
-@app.get("/api/ready")
-def ready():
+def dependencies_ready():
     try:
         with engine.connect() as db:
-            if query(db, "SELECT version_num FROM alembic_version").scalar() != "0005":
+            if query(db, "SELECT version_num FROM alembic_version").scalar() != CURRENT_SCHEMA:
                 raise ValueError("schema")
             one(db, "SELECT PostGIS_Version() v FROM mission WHERE id='riverside-bridge'")
         media.storage().head_bucket(Bucket=media.BUCKET)
+        return True
     except Exception as error:
         log("readiness.failed", cause=type(error).__name__)
-        raise HTTPException(503, "Waiting for schema, seed, or object storage") from error
-    return {"ok": True, "schema": "0005"}
+        return False
+
+
+@app.get("/api/ready")
+def ready():
+    if security.PUBLIC:
+        # This lock is private to readiness. Concurrent checks share one dependency probe.
+        with ready_lock:
+            if time.monotonic() >= ready_cache["until"]:
+                ready_cache["ok"] = dependencies_ready()
+                ready_cache["until"] = time.monotonic() + (READY_TTL if ready_cache["ok"] else 1)
+            ok = ready_cache["ok"]
+    else:
+        ok = dependencies_ready()
+    if not ok:
+        raise HTTPException(503, "Waiting for schema, seed, or object storage")
+    return {"ok": True, "schema": CURRENT_SCHEMA}
 
 
 @app.post("/api/session")
@@ -122,7 +147,7 @@ def login(req: contracts.Login, response: Response, request: Request):
                 ).scalar()
             ):
                 return dict(role="operator", workspace="guest-" + previous, deployment="public")
-            sid, workspace = guests.provision(db)
+            sid, workspace = guests.provision(db, guests.client_address(request.headers.get("x-real-ip")))
         else:
             sid, workspace = uid(), "riverside"
             query(
@@ -559,10 +584,7 @@ def diagnostics(db, run):
         rid=rid,
     ).scalar()
     cmd = rows(db, "SELECT status,count(*) n FROM command WHERE run_id=:rid GROUP BY status", rid=rid)
-    with stats_lock:
-        timings = sorted(durations)
-        http_counts = dict(counts)
-    return dict(
+    report = dict(
         committed=run["cursor"],
         duplicates=run["duplicates"],
         permanent_loss=int(lost),
@@ -572,11 +594,16 @@ def diagnostics(db, run):
         link_down=run["scenario_flags"]["link_down"],
         command_counts={r["status"]: r["n"] for r in cmd},
         traces=sink.recent(rid),
-        http_counts=http_counts,
-        http_sample_count=len(timings),
-        http_p95_ms=timings[int((len(timings) - 1) * 0.95)] if timings else None,
         audit=rows(db, "SELECT * FROM audit WHERE target=:rid ORDER BY id DESC LIMIT 30", rid=rid),
     )
+    # Process-wide timings would show every visitor's traffic to each guest.
+    if not security.PUBLIC:
+        with stats_lock:
+            timings = sorted(durations)
+            report["http_counts"] = dict(counts)
+        report["http_sample_count"] = len(timings)
+        report["http_p95_ms"] = timings[int((len(timings) - 1) * 0.95)] if timings else None
+    return report
 
 
 @app.get("/api/runs/{rid}/diagnostics")

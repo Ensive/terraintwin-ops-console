@@ -15,8 +15,8 @@ interface Diagnostics {
   edge_reported_at: string | null
   link_down: boolean
   command_counts: Record<string, number>
-  http_sample_count: number
-  http_p95_ms: number | null
+  http_sample_count?: number
+  http_p95_ms?: number | null
   audit: { id: number; at: string; action: string; result: string; actor: string; correlation_id: string }[]
   traces?: {
     name: string
@@ -92,8 +92,12 @@ export function DiagnosticsView({ run, frame, writable }: { run: Run; frame: Fra
             'Committed events': value(d.data?.committed),
             'Duplicates reconciled': value(d.data?.duplicates),
             'Permanent loss': value(d.data?.permanent_loss),
-            'API duration p95 (ms)': value(d.data?.http_p95_ms),
-            'HTTP timing samples': value(d.data?.http_sample_count),
+            ...(d.data && 'http_p95_ms' in d.data
+              ? {
+                  'API duration p95 (ms)': value(d.data.http_p95_ms),
+                  'HTTP timing samples': value(d.data.http_sample_count),
+                }
+              : {}),
             'Last reported queue': value(d.data?.edge_buffered),
             'Last edge report': d.data?.edge_reported_at
               ? new Date(d.data.edge_reported_at).toLocaleTimeString()

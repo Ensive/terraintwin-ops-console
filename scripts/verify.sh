@@ -12,12 +12,21 @@ python3 scripts/ready.py "$endpoint"
   -v "$PWD/apps/operator-ui/public/site:/project/apps/operator-ui/public/site:ro" \
   -v "$PWD/integrations/ros2:/project/integrations/ros2:ro" \
   -e RUN_INTEGRATION=1 api sh -ec '
+    test "$(id -u)" != 0
+    test ! -w /srv/app/main.py
+    test ! -w /srv/.venv
+    export UV_PROJECT_ENVIRONMENT=/tmp/terrain-test-venv
+    export PATH="$UV_PROJECT_ENVIRONMENT/bin:$PATH"
     uv sync --frozen
-    ruff check app tests migrations
-    pytest -q
+    ruff check --no-cache app tests migrations
+    pytest -q -p no:cacheprovider
     pytest -q -p no:cacheprovider /project/services/simulator-edge/tests
     pytest -q -p no:cacheprovider /project/integrations/ros2/tests
   '
+bash scripts/check-proxy.sh "$("${compose[@]}" images -q web)"
+edge_image=$("${compose[@]}" images -q edge)
+docker run --rm --network none --read-only --tmpfs /data \
+  -v "$PWD/services/simulator-edge:/src:ro" --entrypoint python "$edge_image" /src/tests/volume_upgrade.py
 cd apps/operator-ui
 if [[ "${CI:-}" == true || ! -x node_modules/.bin/vite ]] || ! npm ls --depth=0 >/dev/null; then
   npm ci

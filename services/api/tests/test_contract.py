@@ -68,3 +68,66 @@ def test_public_settings_fail_closed_and_admission_is_bounded(monkeypatch):
     guests.close_stream("visitor")
     guests.close_stream("visitor")
     assert "visitor" not in guests._streams
+
+
+def test_client_address_rejects_lists_and_garbage():
+    from app import guests
+
+    assert guests.client_address(None) == ""
+    assert guests.client_address("  203.0.113.10  ") == "203.0.113.10"
+    assert guests.client_address("203.0.113.10, 198.51.100.4") == ""
+    assert guests.client_address("not-an-ip") == ""
+    assert guests.client_address("203.0.113.10\n203.0.113.11") == ""
+
+
+def test_one_address_cannot_spend_another_request_budget(monkeypatch):
+    from app import guests
+
+    guests.reset_admission()
+    monkeypatch.setattr(guests, "IP_HTTP_BURST", 1)
+    monkeypatch.setattr(guests, "IP_HTTP_RATE", 0)
+    monkeypatch.setattr(guests, "HTTP_BURST", 10)
+    monkeypatch.setattr(guests, "_tokens", 10)
+    assert guests.start_request("203.0.113.10")
+    assert not guests.start_request("203.0.113.10")
+    assert guests.start_request("203.0.113.11")
+    guests.finish_request()
+    guests.finish_request()
+    guests.reset_admission()
+
+
+def test_gateway_edge_budget_is_separate_from_the_simulator(monkeypatch):
+    from app import guests
+
+    guests.reset_admission()
+    monkeypatch.setattr(guests, "EDGE_EXTERNAL_BURST", 1)
+    monkeypatch.setattr(guests, "EDGE_EXTERNAL_RATE", 0)
+    assert guests.start_edge("203.0.113.10")
+    assert not guests.start_edge("203.0.113.10")
+    assert guests.start_edge("203.0.113.11")
+    assert guests.start_edge("")
+    guests.reset_admission()
+
+
+def test_request_address_state_stays_bounded_and_expires(monkeypatch):
+    from app import guests
+
+    clock = [1000.0]
+    monkeypatch.setattr(guests, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(guests, "_BUCKET_LIMIT", 4)
+    guests.reset_admission()
+    try:
+        for i in range(10):
+            address = f"192.0.2.{i}"
+            assert guests.start_request(address)
+            guests.finish_request()
+            assert guests.start_edge(address)
+            assert len(guests._ip_http) <= 4 and len(guests._edge_external) <= 4
+        clock[0] += 3600
+        assert guests.start_request("192.0.2.100")
+        guests.finish_request()
+        assert guests.start_edge("192.0.2.100")
+        assert list(guests._ip_http) == ["192.0.2.100"]
+        assert list(guests._edge_external) == ["192.0.2.100"]
+    finally:
+        guests.reset_admission()

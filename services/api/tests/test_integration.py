@@ -614,9 +614,160 @@ def test_external_mode_uniqueness_across_missions_and_concurrent_creators(run):
     assert create(other["id"]).status_code == 201
 
 
+@pytest.fixture
+def public_browser(monkeypatch):
+    from app import guests
+
+    origin = "https://terrain.example.test"
+    monkeypatch.setattr(security, "PUBLIC", True)
+    monkeypatch.setattr(security, "MODE", "public")
+    monkeypatch.setattr(security, "ORIGINS", {origin})
+    guests.reset_admission()
+    try:
+        with TestClient(app, base_url=origin, headers={"Origin": origin}) as client:
+            yield client
+    finally:
+        with engine.begin() as db:
+            query(db, """UPDATE browser_session AS s SET expires_at=now()-interval '3 minutes'
+                  WHERE EXISTS (SELECT 1 FROM guest_quota q WHERE q.session_id=s.id)""")
+            count = query(db, "SELECT count(*) FROM guest_quota").scalar_one()
+            for _ in range(count):
+                guests.retire_expired(db)
+        guests.reset_admission()
+
+
+def open_visitor(client, address):
+    client.cookies.clear()
+    return client.post("/api/session", headers={"X-Real-IP": address}, json={})
+
+
+def test_public_address_caps_survive_api_restart(monkeypatch, public_browser):
+    from app import guests
+
+    monkeypatch.setattr(guests, "MAX_ACTIVE", 3)
+    a, b = "203.0.113.10", "203.0.113.20"
+    assert open_visitor(public_browser, a).status_code == 200
+    second = open_visitor(public_browser, a)
+    assert second.status_code == 200
+    guests.reset_admission()  # a fresh API process retains database state and signing settings
+    assert public_browser.post("/api/session", headers={"X-Real-IP": b}, json={}).json() == second.json()
+    assert open_visitor(public_browser, a).status_code == 429
+    assert open_visitor(public_browser, b).status_code == 200
+    assert open_visitor(public_browser, "203.0.113.30").status_code == 429
+
+
+def test_shared_office_can_use_spare_capacity_and_gets_a_rolling_limit(public_browser):
+    from app import guests
+
+    for _ in range(4):
+        assert open_visitor(public_browser, "203.0.113.40").status_code == 200
+    # Active and issued are separate: a recently expired session no longer uses a seat.
+    with engine.begin() as db:
+        query(db, """UPDATE browser_session SET expires_at=now()-interval '1 minute'
+              WHERE id=(SELECT session_id FROM guest_quota LIMIT 1)""")
+    guests.reset_admission()
+    assert open_visitor(public_browser, "203.0.113.40").status_code == 429
+    assert open_visitor(public_browser, "203.0.113.41").status_code == 200
+
+
+def test_shared_network_leaves_two_seats_under_contention(public_browser):
+    for i in range(4):
+        assert open_visitor(public_browser, f"192.0.2.{i}").status_code == 200
+    for _ in range(2):
+        assert open_visitor(public_browser, "198.51.100.1").status_code == 200
+    assert open_visitor(public_browser, "198.51.100.1").status_code == 429
+    for i in range(2):
+        assert open_visitor(public_browser, f"203.0.113.{i}").status_code == 200
+
+
+def test_concurrent_shared_network_admission_is_atomic(public_browser):
+    from concurrent.futures import ThreadPoolExecutor
+
+    origin = str(public_browser.base_url)
+
+    def visit(_):
+        with TestClient(app, base_url=origin, headers={"Origin": origin}) as client:
+            return open_visitor(client, "192.0.2.15").status_code
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        assert sorted(pool.map(visit, range(5))) == [200, 200, 200, 200, 429]
+
+
+def test_upgrade_preserves_legacy_workspace_and_rollback_preserves_new_one(public_browser):
+    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    first = open_visitor(public_browser, "203.0.113.1").json()
+    sid = security.session(public_browser.cookies.get("terrain_session")).session_id
+    mission = public_browser.get("/api/missions").json()[0]["id"]
+    rid = public_browser.get(f"/api/missions/{mission}/runs").json()[0]["id"]
+    with engine.begin() as db:
+        digest = query(db, "SELECT network_digest FROM guest_quota WHERE session_id=:id", id=sid).scalar_one()
+        assert len(digest) == 32
+    command.downgrade(config, "0005")
+    try:
+        # The earlier image still has its expected schema and original visitor data.
+        with engine.begin() as db:
+            assert query(db, "SELECT version_num FROM alembic_version").scalar_one() == "0005"
+            assert query(db, "SELECT count(*) FROM guest_quota WHERE session_id=:id", id=sid).scalar_one() == 1
+            assert query(db, "SELECT id FROM run WHERE id=:rid", rid=rid).scalar_one() == rid
+    finally:
+        command.upgrade(config, "head")
+    assert public_browser.post("/api/session", json={}).json() == first
+    assert public_browser.get(f"/api/runs/{rid}").status_code == 200
+    with engine.begin() as db:
+        assert query(db, "SELECT network_digest FROM guest_quota WHERE session_id=:id", id=sid).scalar_one() is None
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_public_readiness_coalesces_probes_and_caches_dependency_failure(monkeypatch, available):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, Lock
+
+    from fastapi import HTTPException
+    from app import main, seed
+
+    seed.seed()
+    monkeypatch.setattr(security, "PUBLIC", True)
+    monkeypatch.setitem(main.ready_cache, "until", 0)
+    calls = 0
+    lock = Lock()
+    barrier = Barrier(4)
+
+    class Store:
+        def head_bucket(self, **kwargs):
+            nonlocal calls
+            with lock:
+                calls += 1
+            time.sleep(0.1)
+            if not available:
+                raise RuntimeError("object store is temporarily unavailable")
+
+    monkeypatch.setattr(media, "storage", Store)
+
+    def request_ready():
+        try:
+            return main.ready()["ok"]
+        except HTTPException as error:
+            assert error.status_code == 503
+            return False
+
+    def concurrent_request(_):
+        barrier.wait(timeout=5)
+        return request_ready()
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert list(pool.map(concurrent_request, range(4))) == [available] * 4
+    assert request_ready() == available
+    assert calls == 1
+    monkeypatch.setitem(main.ready_cache, "until", 0)
+    assert request_ready() == available
+    assert calls == 2
+
+
 def test_public_guest_isolation_capacity_and_cleanup(monkeypatch):
     from app import guests
 
+    guests.reset_admission()
     origin = "https://terrain.example.test"
     monkeypatch.setattr(security, "PUBLIC", True)
     monkeypatch.setattr(security, "MODE", "public")
@@ -643,6 +794,10 @@ def test_public_guest_isolation_capacity_and_cleanup(monkeypatch):
         m = a.get("/api/missions").json()[0]
         r = a.get(f"/api/missions/{m['id']}/runs").json()[0]
         base = f"/api/runs/{r['id']}"
+        owned = a.get(base + "/diagnostics").json()
+        assert "http_counts" not in owned
+        assert "http_sample_count" not in owned
+        assert "http_p95_ms" not in owned
         assert b.get("/api/missions/" + m["id"]).status_code == 404
         for path in ("", "/snapshot", "/findings", "/commands", "/events", "/export", "/diagnostics"):
             assert b.get(base + path).status_code == 404

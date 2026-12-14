@@ -36,6 +36,10 @@ test('schema and scope checked before rendering', () => {
   expect(canonical({ ...pose(1, 10), type: 'unknown_variant' }, 'r')).toBe(false)
   expect(canonical({ ...pose(1, 10), payload: {} }, 'r')).toBe(false)
 })
+test.each(['captured_at', 'received_at'])('validates %s on every recorded event', (field) => {
+  expect(canonical({ ...pose(1, 10), [field]: 'invalid date' }, 'r')).toBe(false)
+  expect(canonical({ ...pose(1, 10), [field]: '2026-01-01T10:21:42.123456+00:00' }, 'r')).toBe(true)
+})
 test('late backfill and ties have repeatable historical state', () => {
   const idx = new Index(),
     live = new Index(true)

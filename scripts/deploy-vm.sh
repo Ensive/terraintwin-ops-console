@@ -15,7 +15,7 @@ fi
 base=".local/share/terraintwin"
 release="$base/releases/$revision"
 ssh -o BatchMode=yes "$target" "set -eu; docker info >/dev/null; docker compose version; command -v python3 >/dev/null; umask 077; mkdir -p '$release' '$base/state'"
-git archive "$revision" compose.yaml deploy services scripts/vm-demo.py apps/operator-ui/public/site |
+git archive "$revision" compose.yaml deploy services scripts/vm-demo.py scripts/lock-host.sh apps/operator-ui/public/site |
   ssh "$target" "tar -xf - -C '$release' && ln -sfn '../../state' '$release/.local'"
 
 images=()

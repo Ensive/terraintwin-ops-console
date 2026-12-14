@@ -47,15 +47,43 @@ function emit(force = false) {
   batchReceived = 0
   postMessage({ kind: 'frame', frame })
 }
-async function json(path: string, signal: AbortSignal) {
-  const result = await fetch('/api/runs/' + encodeURIComponent(id) + path, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
-    credentials: 'same-origin',
-    cache: 'no-store',
+function waitForRetry(ms: number, signal: AbortSignal) {
+  signal.throwIfAborted()
+  return new Promise<void>((resolve, reject) => {
+    function cancel() {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', cancel, { once: true })
   })
-  if (!result.ok)
-    throw Object.assign(new Error('History service returned ' + result.status), { status: result.status })
-  return result.json()
+}
+function retryDelay(header: string | null, attempt: number) {
+  if (header && /^\d+$/.test(header)) return Number(header) * 1000
+  const date = header ? Date.parse(header) : NaN
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 1000 * 2 ** attempt
+}
+async function json(path: string, signal: AbortSignal, retries = 0) {
+  const url = '/api/runs/' + encodeURIComponent(id) + path
+  for (let attempt = 0; ; attempt++) {
+    const result = await fetch(url, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+    if (result.ok) return result.json()
+    const error = Object.assign(new Error('History service returned ' + result.status), { status: result.status })
+    if (result.status !== 429 || attempt >= retries) throw error
+    const delay = retryDelay(result.headers.get('Retry-After'), attempt)
+    // Surface long throttles so the operator can try again later. Never start
+    // before the server allows it, or carry a pending read into another session.
+    if (delay > 10000) throw error
+    await result.body?.cancel()
+    await waitForRetry(delay, signal)
+  }
 }
 function ingest(e: unknown, fromSnapshot = false) {
   if (!canonical(e, id)) {
@@ -220,13 +248,13 @@ async function load(token: number) {
       cacheNote: string | null = null
     const cached = await readCache(id).catch(() => undefined)
     try {
-      const snapshot = await json('/snapshot', signal)
+      const snapshot = await json('/snapshot', signal, 3)
       revision = snapshot.revision
       if (cached?.revision === revision) events = cached.events
       else {
         let after = 0
         while (after < revision) {
-          const page = await json('/events?limit=500&after=' + after + '&revision=' + revision, signal)
+          const page = await json('/events?limit=500&after=' + after + '&revision=' + revision, signal, 3)
           if (!page.events.length || page.cursor <= after || page.revision !== revision)
             throw new Error('Recording pagination is inconsistent')
           for (const e of page.events) {
